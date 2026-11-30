@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import QRCode from "qrcode";
+import { renderSVG } from "uqr";
 import { getSiteOrigin, roomSocialPath } from "../../lib/site-metadata";
 
 export async function GET(request: Request) {
@@ -9,10 +9,8 @@ export async function GET(request: Request) {
   const path = roomSocialPath(kind, room);
   if (path) {
     const origin = getSiteOrigin();
-    const qr = await QRCode.toDataURL(new URL(path, origin).href, {
-      errorCorrectionLevel: "M",
-      width: 400,
-    });
+    const svg = renderSVG(new URL(path, origin).href, { ecc: "M", border: 4 });
+    const qr = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
     return new ImageResponse(
       <div
         style={{
