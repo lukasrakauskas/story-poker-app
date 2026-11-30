@@ -36,6 +36,8 @@ import { Input } from "ui/components/input";
 import { Label } from "ui/components/label";
 import { Progress } from "ui/components/progress";
 import { usePlanning } from "../../../lib/planning-context";
+import { cn } from "ui/utils";
+import { votingBadgeColors } from "./voting-badge-colors";
 
 export function InviteToRoom() {
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
@@ -190,6 +192,19 @@ export function InviteToRoom() {
           {users.map((user) => {
             const isCurrentUser = user.id === currentUser?.id;
             const canManage = currentUser?.role === "mod" && !isCurrentUser;
+            const status: {
+              label: string;
+              tone: keyof typeof votingBadgeColors;
+            } =
+              user.status === "disconnected"
+                ? { label: "Offline", tone: "inactive" }
+                : revealed
+                  ? user.vote == null
+                    ? { label: "No vote", tone: "inactive" }
+                    : { label: user.vote, tone: "revealed" }
+                  : user.voted
+                    ? { label: "Voted", tone: "complete" }
+                    : { label: "Thinking", tone: "pending" };
 
             return (
               <li key={user.id} className="flex items-center gap-3">
@@ -250,21 +265,13 @@ export function InviteToRoom() {
                   )}
                 </div>
                 <Badge
-                  variant={user.voted ? "secondary" : "outline"}
-                  className="max-w-24 shrink-0 whitespace-normal break-all text-center"
+                  className={cn("w-24", votingBadgeColors[status.tone])}
+                  title={status.label}
                 >
-                  {user.status === "disconnected" ? (
-                    "Offline"
-                  ) : revealed ? (
-                    (user.vote ?? "No vote")
-                  ) : user.voted ? (
-                    <>
-                      <Check aria-hidden="true" className="size-3" />
-                      Voted
-                    </>
-                  ) : (
-                    "Thinking"
+                  {status.tone === "complete" && (
+                    <Check aria-hidden="true" className="shrink-0" />
                   )}
+                  <span className="min-w-0 truncate">{status.label}</span>
                 </Badge>
                 {canManage && (
                   <DropdownMenu>
