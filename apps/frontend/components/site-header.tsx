@@ -13,7 +13,7 @@ export function SiteHeader() {
         </Link>
         <nav
           aria-label="Main navigation"
-          className="flex items-center gap-4 text-sm"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
         >
           <Link
             href="/"
@@ -26,6 +26,12 @@ export function SiteHeader() {
             className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Retrospective
+          </Link>
+          <Link
+            href="/changelog"
+            className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Changelog
           </Link>
           <a
             href="https://buymeacoffee.com/rakauskas"
