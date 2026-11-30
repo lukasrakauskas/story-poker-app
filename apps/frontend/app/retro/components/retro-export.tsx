@@ -113,7 +113,7 @@ export function RetroExport({
       setStatus(
         room.phase === "write"
           ? "Download requested. It contains only the private notes currently visible to you."
-          : "Download requested. Keep the file somewhere safe; it includes the team’s revealed notes and names."
+          : "Download requested. Keep the file somewhere safe; it includes the team’s revealed notes, comments, and names."
       );
     } catch {
       releaseDownload(download.current);

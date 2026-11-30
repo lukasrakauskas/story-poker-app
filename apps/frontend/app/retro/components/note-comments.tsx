@@ -1,0 +1,228 @@
+import { useId, useRef, useState } from "react";
+import {
+  RETRO_MAX_COMMENT_LENGTH,
+  RETRO_MAX_NOTE_COMMENTS,
+  type RetroComment,
+  type RetroNote,
+  type RetroRoom,
+} from "shared/retrospective";
+import { Button } from "ui/components/button";
+import { Label } from "ui/components/label";
+import { Textarea } from "ui/components/textarea";
+import type { RetroSession } from "../../../hooks/use-retro-socket";
+import { retroSourceAnchor } from "../../../lib/retro-action-source";
+import { ItemActions } from "./item-actions";
+
+type DiscussionProps = {
+  room: RetroRoom;
+  selfId: string | null;
+  disabled: boolean;
+  send: RetroSession["send"];
+};
+
+export function NoteComments({
+  note,
+  room,
+  selfId,
+  disabled,
+  send,
+}: DiscussionProps & { note: RetroNote }) {
+  const [composing, setComposing] = useState(false);
+  const composerButton = useRef<HTMLButtonElement>(null);
+  const editorId = useId();
+  const closeComposer = () => {
+    setComposing(false);
+    requestAnimationFrame(() => composerButton.current?.focus());
+  };
+  const comments = note.comments ?? [];
+  const editable = room.phase === "discuss" && !!selfId;
+  const moderator = room.members.some(
+    (member) => member.id === selfId && member.moderator
+  );
+  if (!editable && !comments.length) return null;
+
+  return (
+    <section aria-label="Note comments" className="space-y-3 border-t pt-3">
+      <p
+        aria-live="polite"
+        className="text-xs font-medium text-muted-foreground"
+      >
+        {comments.length} {comments.length === 1 ? "comment" : "comments"}
+      </p>
+      {!!comments.length && (
+        <ul className="space-y-2">
+          {comments.map((comment) => (
+            <CommentRow
+              key={comment.id}
+              comment={comment}
+              noteId={note.id}
+              room={room}
+              own={editable && comment.authorId === selfId}
+              moderator={editable && moderator}
+              disabled={disabled}
+              send={send}
+            />
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <>
+          <Button
+            ref={composerButton}
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-expanded={composing}
+            aria-controls={composing ? editorId : undefined}
+            disabled={disabled || comments.length >= RETRO_MAX_NOTE_COMMENTS}
+            onClick={() => setComposing(!composing)}
+          >
+            Add comment
+          </Button>
+          {composing && (
+            <CommentEditor
+              formId={editorId}
+              disabled={disabled}
+              onCancel={closeComposer}
+              onSave={async (text) => {
+                if (await send({ type: "add-comment", noteId: note.id, text }))
+                  closeComposer();
+              }}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function CommentRow({
+  comment,
+  noteId,
+  room,
+  own,
+  moderator,
+  disabled,
+  send,
+}: Omit<DiscussionProps, "selfId"> & {
+  comment: RetroComment;
+  noteId: string;
+  own: boolean;
+  moderator: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const promoted = room.actions.some(
+    (action) =>
+      action.source?.kind === "comment" && action.source.id === comment.id
+  );
+  return (
+    <li
+      id={retroSourceAnchor(room, "comment", comment.id)}
+      tabIndex={-1}
+      className="scroll-mt-24 space-y-1 rounded-md bg-muted/40 p-3"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 break-words text-xs font-medium">
+          {comment.authorName}
+          {own && " (you)"}
+          {comment.edited && " · edited"}
+        </p>
+        {(own || moderator) && (
+          <ItemActions
+            kind="comment"
+            text={comment.text}
+            disabled={disabled || editing}
+            onEdit={own ? () => setEditing(true) : undefined}
+            onDelete={() =>
+              send({ type: "delete-comment", noteId, id: comment.id })
+            }
+          />
+        )}
+      </div>
+      {editing && own ? (
+        <CommentEditor
+          initialText={comment.text}
+          disabled={disabled}
+          onCancel={() => setEditing(false)}
+          onSave={async (text) => {
+            if (
+              await send({ type: "edit-comment", noteId, id: comment.id, text })
+            )
+              setEditing(false);
+          }}
+        />
+      ) : (
+        <p className="whitespace-pre-wrap break-words text-sm">
+          {comment.text}
+        </p>
+      )}
+      {promoted ? (
+        <p className="text-xs text-muted-foreground">Promoted to action item</p>
+      ) : moderator && !editing ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          onClick={() =>
+            void send({ type: "promote-comment", noteId, id: comment.id })
+          }
+        >
+          Promote to action
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+function focusCommentEditor(element: HTMLTextAreaElement | null) {
+  element?.focus();
+}
+
+function CommentEditor({
+  formId,
+  initialText,
+  disabled,
+  onSave,
+  onCancel,
+}: {
+  formId?: string;
+  initialText?: string;
+  disabled: boolean;
+  onSave: (text: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState(initialText ?? "");
+  return (
+    <form
+      id={formId}
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim() && !disabled) void onSave(text.trim());
+      }}
+    >
+      <Label htmlFor={id}>
+        {initialText === undefined ? "Comment" : "Edit comment"}
+      </Label>
+      <Textarea
+        id={id}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        ref={focusCommentEditor}
+        maxLength={RETRO_MAX_COMMENT_LENGTH}
+        disabled={disabled}
+        required
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={disabled || !text.trim()}>
+          {initialText === undefined ? "Post comment" : "Save comment"}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

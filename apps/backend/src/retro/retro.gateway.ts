@@ -209,7 +209,7 @@ export class RetroGateway
           connectionId,
           new RetroError(
             'invalid-command',
-            'Check your input: name 3–30 characters, title 1–100, password up to 100, note/action 1–1000, owner up to 60.',
+            'Check your input: name 3–30 characters, title 1–100, password up to 100, note/action 1–1000, comment 1–500, owner up to 60.',
           ),
           requestId,
         ),

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   actionOwnerLabel,
   type RetroAction,
   type RetroActionAssignment,
   type RetroActionOwner,
+  type RetroActionSource,
   type RetroRoom,
 } from "shared/retrospective";
 import type { RetroSession } from "../../../hooks/use-retro-socket";
@@ -22,6 +23,7 @@ import { Label } from "ui/components/label";
 import { Textarea } from "ui/components/textarea";
 import { Checkbox } from "ui/components/checkbox";
 import { Badge } from "ui/components/badge";
+import { ActionSourceLink } from "./action-source-link";
 import { ItemActions } from "./item-actions";
 
 type Props = {
@@ -31,7 +33,13 @@ type Props = {
   send: RetroSession["send"];
 };
 
-export function ActionItems({ room, moderator, disabled, send }: Props) {
+export function ActionItems({
+  room,
+  moderator,
+  disabled,
+  send,
+  onFollowSource,
+}: Props & { onFollowSource?: (anchor: string) => void }) {
   const editable = moderator && room.phase === "discuss";
   return (
     <Card>
@@ -54,6 +62,7 @@ export function ActionItems({ room, moderator, disabled, send }: Props) {
                 editable={editable}
                 disabled={disabled}
                 send={send}
+                onFollowSource={onFollowSource}
               />
             ))}
           </ul>
@@ -77,7 +86,12 @@ function ActionRow({
   editable,
   disabled,
   send,
-}: Omit<Props, "moderator"> & { action: RetroAction; editable: boolean }) {
+  onFollowSource,
+}: Omit<Props, "moderator"> & {
+  action: RetroAction;
+  editable: boolean;
+  onFollowSource?: (anchor: string) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const removedOwner =
     action.owner.kind === "participant" &&
@@ -127,6 +141,13 @@ function ActionRow({
                   ? " (team / external)"
                   : ""}
             </p>
+            {action.source && (
+              <ActionSourceLink
+                room={room}
+                source={action.source}
+                onFollow={onFollowSource}
+              />
+            )}
           </div>
           {editable && (
             <ItemActions
@@ -153,13 +174,18 @@ function ownerAssignment(owner: RetroActionOwner): RetroActionAssignment {
   return owner;
 }
 
-function ActionEditor({
+export function ActionEditor({
   action,
   room,
   disabled,
   send,
   onClose,
-}: Omit<Props, "moderator"> & { action?: RetroAction; onClose?: () => void }) {
+  source,
+}: Omit<Props, "moderator"> & {
+  action?: RetroAction;
+  onClose?: () => void;
+  source?: Pick<Exclude<RetroActionSource, { kind: "comment" }>, "kind" | "id">;
+}) {
   const [text, setText] = useState(action?.text ?? "");
   const [owner, setOwner] = useState<RetroActionAssignment>(() =>
     action ? ownerAssignment(action.owner) : { kind: "unassigned" }
@@ -167,7 +193,7 @@ function ActionEditor({
   const [externalName, setExternalName] = useState(
     action?.owner.kind === "external" ? action.owner.name : ""
   );
-  const id = action ? `edit-action-${action.id}` : "action";
+  const id = useId();
   const originalOwner = action?.owner;
   const removedOwner =
     originalOwner?.kind === "participant" &&
@@ -178,7 +204,13 @@ function ActionEditor({
     !text.trim() || (owner.kind === "external" && !externalName.trim());
   return (
     <form
-      aria-label={action ? "Edit action" : "New action"}
+      aria-label={
+        action
+          ? "Edit action"
+          : source
+            ? `New action from ${source.kind}`
+            : "New action"
+      }
       className="space-y-3 border-t pt-4"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -196,7 +228,12 @@ function ActionEditor({
                   text: text.trim(),
                   owner: assignment,
                 }
-              : { type: "add-action", text: text.trim(), owner: assignment }
+              : {
+                  type: "add-action",
+                  text: text.trim(),
+                  owner: assignment,
+                  ...(source ? { source } : {}),
+                }
           )
         ) {
           setText("");
@@ -219,7 +256,7 @@ function ActionEditor({
           placeholder="A specific, achievable change…"
           required
           disabled={disabled}
-          ref={action ? focusEditor : undefined}
+          ref={action || source ? focusEditor : undefined}
         />
       </div>
       <div className="space-y-2">

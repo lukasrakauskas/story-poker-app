@@ -79,12 +79,33 @@ test("archive projection drops reconnect secrets before strict public parsing", 
       ...member,
       token: "private-token",
     })),
-    notes: room.notes.map((note) => ({ ...note, voterIds: ["alice"] })),
+    notes: room.notes.map((note) => ({
+      ...note,
+      voterIds: ["alice"],
+      comments: [
+        {
+          id: "comment",
+          text: "Review this",
+          authorId: "alice",
+          authorName: "Alice",
+          edited: false,
+          token: "private-token",
+        },
+      ],
+    })),
     actions: [
       {
         id: "action",
         text: "Follow up",
         owner: { kind: "external", name: "Team", token: "private-token" },
+        source: {
+          kind: "comment",
+          id: "comment",
+          noteId: "note",
+          label: "Keep pairing",
+          authorName: "Alice",
+          token: "private-token",
+        },
         done: false,
       },
     ],
@@ -92,6 +113,8 @@ test("archive projection drops reconnect secrets before strict public parsing", 
   const sanitized = sanitizePublicRetroRoom(privateRoom);
   assert.equal(JSON.stringify(sanitized).includes("private-token"), false);
   assert.equal(JSON.stringify(sanitized).includes("voterIds"), false);
+  assert.equal(sanitized.notes[0].comments?.[0].text, "Review this");
+  assert.equal(sanitized.actions[0].source?.id, "comment");
   assert.equal(retroPublicRoomSchema.safeParse(sanitized).success, true);
 });
 

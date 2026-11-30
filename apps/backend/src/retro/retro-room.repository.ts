@@ -4,6 +4,7 @@ import { createClient, WatchError } from 'redis';
 import type {
   RetroAction,
   RetroColumn,
+  RetroComment,
   RetroPhase,
 } from 'shared/retrospective';
 import type { StoredRoomAccess } from '../collaboration/room-access.service.js';
@@ -36,6 +37,7 @@ export interface StoredRetroNote {
   text: string;
   stackId: string | null;
   voterIds: string[];
+  comments?: RetroComment[];
 }
 
 export interface StoredRetroRoom {

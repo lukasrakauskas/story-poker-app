@@ -18,6 +18,9 @@ export const RETRO_MAX_ROOMS = 100;
 export const RETRO_MAX_MEMBERS = 30;
 export const RETRO_MAX_NOTES = 300;
 export const RETRO_MAX_ACTIONS = 100;
+export const RETRO_MAX_COMMENTS = 300;
+export const RETRO_MAX_NOTE_COMMENTS = 20;
+export const RETRO_MAX_COMMENT_LENGTH = 500;
 export const RETRO_MAX_VOTES_PER_MEMBER = 3;
 export const RETRO_MAX_ID_LENGTH = 64;
 export const RETRO_MAX_TITLE_LENGTH = 100;
@@ -119,6 +122,41 @@ export const retroPublicMemberSchema = z
   })
   .strict();
 
+const retroCommentTextSchema = retroTextSchema.max(RETRO_MAX_COMMENT_LENGTH);
+const retroCommentSchema = z
+  .object({
+    id: retroIdSchema,
+    text: retroCommentTextSchema,
+    authorId: retroIdSchema,
+    authorName: participantNameSchema,
+    edited: z.boolean(),
+  })
+  .strict();
+const retroCommentsSchema = z
+  .array(retroCommentSchema)
+  .max(RETRO_MAX_NOTE_COMMENTS)
+  .optional();
+
+const retroActionNoteOrGroupSchema = z
+  .object({
+    kind: z.enum(["note", "group"]),
+    id: retroIdSchema,
+  })
+  .strict();
+
+const retroActionSourceSchema = z.union([
+  retroActionNoteOrGroupSchema.extend({ label: retroTextSchema }),
+  z
+    .object({
+      kind: z.literal("comment"),
+      id: retroIdSchema,
+      noteId: retroIdSchema,
+      label: retroTextSchema,
+      authorName: participantNameSchema,
+    })
+    .strict(),
+]);
+
 export const retroPublicNoteSchema = z
   .object({
     id: retroIdSchema,
@@ -128,6 +166,7 @@ export const retroPublicNoteSchema = z
     column: retroColumnSchema,
     text: retroTextSchema,
     stackId: retroIdSchema.nullable().default(null),
+    comments: retroCommentsSchema,
     voteCount: voteCountSchema,
     votedBySelf: z.boolean(),
   })
@@ -139,6 +178,7 @@ export const retroActionSchema = z
     text: retroTextSchema,
     owner: retroActionOwnerSchema,
     done: z.boolean(),
+    source: retroActionSourceSchema.optional(),
   })
   .strict();
 
@@ -191,6 +231,7 @@ export const retroInternalNoteSchema = z
     column: retroColumnSchema,
     text: retroTextSchema,
     stackId: retroIdSchema.nullable().default(null),
+    comments: retroCommentsSchema,
     voterIds: voterIdsSchema,
   })
   .strict();
@@ -294,6 +335,7 @@ export const retroCommandSchema = z.discriminatedUnion("type", [
       type: z.literal("add-action"),
       text: retroTextSchema,
       owner: retroActionAssignmentSchema,
+      source: retroActionNoteOrGroupSchema.optional(),
     })
     .strict(),
   z
@@ -306,6 +348,28 @@ export const retroCommandSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("toggle-action"), id: retroIdSchema }).strict(),
   z.object({ type: z.literal("delete-action"), id: retroIdSchema }).strict(),
+  z
+    .object({
+      type: z.literal("add-comment"),
+      noteId: retroIdSchema,
+      text: retroCommentTextSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("edit-comment"),
+      noteId: retroIdSchema,
+      id: retroIdSchema,
+      text: retroCommentTextSchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.enum(["delete-comment", "promote-comment"]),
+      noteId: retroIdSchema,
+      id: retroIdSchema,
+    })
+    .strict(),
 ]);
 
 /** The command shape sent over WebSocket, including acknowledgement metadata. */
@@ -543,6 +607,8 @@ export const retroArchiveSchema = z
 export type RetroColumn = z.infer<typeof retroColumnSchema>;
 export type RetroPhase = z.infer<typeof retroPhaseSchema>;
 export type RetroMember = z.infer<typeof retroPublicMemberSchema>;
+export type RetroComment = z.infer<typeof retroCommentSchema>;
+export type RetroActionSource = z.infer<typeof retroActionSourceSchema>;
 export type RetroNote = z.infer<typeof retroPublicNoteSchema>;
 export type RetroActionOwner = z.infer<typeof retroActionOwnerSchema>;
 export type RetroActionAssignment = z.infer<typeof retroActionAssignmentSchema>;

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { retroNoteTargets } from "shared/retro-priorities";
 import { actionOwnerLabel } from "shared/retrospective";
 import { Button } from "ui/components/button";
 import {
@@ -25,6 +26,7 @@ import {
   type SavedRetro,
 } from "../../../lib/retro-history";
 import { RetroExport } from "./retro-export";
+import { ActionSourceLink } from "./action-source-link";
 import { NoteBoard } from "./note-board";
 
 const columns = [
@@ -67,10 +69,11 @@ export function RetroHistory() {
           Previous retrospectives
         </h1>
         <p className="text-sm text-muted-foreground">
-          Saved on this browser without an account, including notes, names, and
-          action items. History is saved only after a participant chooses a
-          room-level preference; clearing browser data removes it and it does
-          not sync across devices. Anyone using this browser profile can see it.
+          Saved on this browser without an account, including notes, names,
+          comments, and action items. History is saved only after a participant
+          chooses a room-level preference; clearing browser data removes it and
+          it does not sync across devices. Anyone using this browser profile can
+          see it.
         </p>
         <p className="text-sm text-muted-foreground">
           Completed retros contain the final actions received while connected.
@@ -223,6 +226,9 @@ export function RetroHistory() {
                         {action.done ? "Done" : "Open"} ·{" "}
                         {actionOwnerLabel(action.owner)}
                       </p>
+                      {action.source && (
+                        <ActionSourceLink room={room} source={action.source} />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -253,28 +259,40 @@ export function RetroHistory() {
                   <section key={column.id} className="space-y-2">
                     <h3 className="font-semibold">{column.title}</h3>
                     <ul className="space-y-2">
-                      {room.notes
-                        .filter((note) => note.column === column.id)
-                        .sort(
-                          (a, b) => (b.voteCount ?? -1) - (a.voteCount ?? -1)
-                        )
-                        .map((note) => (
-                          <li
-                            key={note.id}
-                            className="rounded-md bg-muted/40 p-3 text-sm"
+                      {retroNoteTargets({
+                        notes: room.notes.filter(
+                          (note) => note.column === column.id
+                        ),
+                      }).map(({ id, notes }) => (
+                        <li
+                          key={id}
+                          className="space-y-2 rounded-md bg-muted/40 p-3 text-sm"
+                        >
+                          {notes.length > 1 && (
+                            <h4 className="font-medium">
+                              Group of {notes.length} notes
+                            </h4>
+                          )}
+                          <ul
+                            className={
+                              notes.length > 1
+                                ? "space-y-2 border-l pl-3"
+                                : undefined
+                            }
                           >
-                            <p className="whitespace-pre-wrap break-words">
-                              {note.text}
-                            </p>
-                            <p className="mt-1 text-muted-foreground">
-                              {note.voteCount === null
-                                ? "Votes hidden"
-                                : `${note.voteCount} votes`}{" "}
-                              {" · "}
-                              {note.authorName}
-                            </p>
-                          </li>
-                        ))}
+                            {notes.map((note) => (
+                              <li key={note.id}>
+                                <p className="whitespace-pre-wrap break-words">
+                                  {note.text}
+                                </p>
+                                <p className="mt-1 text-muted-foreground">
+                                  Votes hidden · {note.authorName}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        </li>
+                      ))}
                     </ul>
                   </section>
                 ))

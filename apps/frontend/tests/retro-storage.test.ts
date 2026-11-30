@@ -622,3 +622,77 @@ test("Markdown contains notes, votes, owners, and completed/open action checkbox
   assert.match(markdown, /- \[x\] Ship it/);
   assert.match(markdown, /Unassigned/);
 });
+
+test("preserves groups in Arrange history and exports while keeping voting totals hidden", () => {
+  const arranged = {
+    ...room,
+    phase: "group" as const,
+    notes: [
+      { ...room.notes[0], stackId: "stack" },
+      {
+        ...room.notes[0],
+        id: "neighbor",
+        text: "More review time",
+        stackId: "stack",
+      },
+    ],
+  };
+  saveRetroHistory(arranged);
+  const saved = readRetroHistory().entries[0].room;
+  assert.equal(saved.phase, "group");
+  assert.deepEqual(
+    saved.notes.map((note) => note.stackId),
+    ["stack", "stack"]
+  );
+  for (const output of [roomAsText(saved), roomAsMarkdown(saved)]) {
+    assert.match(output, /Group of 2 notes/);
+    assert.match(output, /More review time/);
+    assert.doesNotMatch(output, /1 vote/);
+  }
+});
+
+test("preserves comments and linked action IDs in closed history and exports", () => {
+  const note = room.notes[0];
+  const source = {
+    kind: "comment" as const,
+    id: "comment",
+    noteId: note.id,
+    authorName: "Bobby",
+    label: note.text,
+  };
+  const closed = {
+    ...room,
+    phase: "closed" as const,
+    closedAt: 600,
+    notes: [
+      {
+        ...note,
+        comments: [
+          {
+            id: source.id,
+            authorId: "bobby",
+            authorName: source.authorName,
+            text: "Example <script> [text]",
+            edited: true,
+          },
+        ],
+      },
+    ],
+    actions: [{ ...room.actions[0], source }],
+  };
+  saveRetroHistory(closed);
+  const saved = readRetroHistory().entries[0].room;
+  assert.deepEqual(saved.actions[0].source, source);
+  assert.deepEqual(saved.notes[0].comments, closed.notes[0].comments);
+  const markdown = roomAsMarkdown(saved);
+  const anchor = markdown.match(
+    /Source: \[Comment by Bobby on Good teamwork\]\(#([a-z0-9-]+)\)/
+  )?.[1];
+  assert.ok(anchor);
+  assert.ok(markdown.includes(`id="${anchor}"`));
+  assert.ok(markdown.includes("&lt;script&gt;"));
+  assert.match(roomAsText(saved), /Comment by Bobby \(edited\): Example/);
+
+  const removed = { ...saved, notes: [{ ...saved.notes[0], comments: [] }] };
+  assert.match(roomAsText(removed), /Good teamwork \(comment removed\)/);
+});

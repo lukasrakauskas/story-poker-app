@@ -8,6 +8,9 @@ import { Button } from "ui/components/button";
 import { Label } from "ui/components/label";
 import { Badge } from "ui/components/badge";
 import { Textarea } from "ui/components/textarea";
+import { retroSourceAnchor } from "../../../lib/retro-action-source";
+import { LinkedActionEditor } from "./linked-action-editor";
+import { NoteComments } from "./note-comments";
 import { ItemActions } from "./item-actions";
 
 export const columns: {
@@ -366,7 +369,15 @@ function DiscussionTargetCard({
     (member) => member.id === selfId && member.moderator
   );
   return (
-    <article className="overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm">
+    <article
+      id={
+        representative.stackId
+          ? retroSourceAnchor(room, "group", representative.stackId)
+          : undefined
+      }
+      tabIndex={-1}
+      className="scroll-mt-24 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm"
+    >
       <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-3">
         <Badge variant="secondary" size="count">
           {notes.length} grouped messages
@@ -377,7 +388,12 @@ function DiscussionTargetCard({
       </div>
       <div className="divide-y">
         {notes.map((note) => (
-          <section key={note.id} className="space-y-2 px-4 py-3">
+          <section
+            key={note.id}
+            id={retroSourceAnchor(room, "note", note.id)}
+            tabIndex={-1}
+            className="scroll-mt-24 space-y-3 px-4 py-3"
+          >
             <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
               <span className="min-w-0 break-words">
                 {note.authorName}
@@ -401,12 +417,31 @@ function DiscussionTargetCard({
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
               {note.text}
             </p>
+            <DiscussionNoteTools
+              note={note}
+              room={room}
+              selfId={selfId}
+              disabled={disabled}
+              send={send}
+              moderator={moderator}
+            />
           </section>
         ))}
       </div>
-      <p className="border-t px-4 py-3 text-xs font-medium text-muted-foreground">
-        {totalVotes} {totalVotes === 1 ? "vote" : "votes"} across group
-      </p>
+      <div className="space-y-2 border-t px-4 py-3">
+        <p className="text-xs font-medium text-muted-foreground">
+          {totalVotes} {totalVotes === 1 ? "vote" : "votes"} across group
+        </p>
+        {moderator && room.phase === "discuss" && representative.stackId && (
+          <LinkedActionEditor
+            room={room}
+            kind="group"
+            id={representative.stackId}
+            disabled={disabled}
+            send={send}
+          />
+        )}
+      </div>
     </article>
   );
 }
@@ -433,10 +468,15 @@ function NoteCard({
       (room.phase === "group" ||
         room.phase === "vote" ||
         room.phase === "discuss"));
+  const discussed = room.phase === "discuss" || room.phase === "closed";
   const voted = note.votedBySelf;
   const author = note.authorName;
   return (
-    <article className="space-y-3 rounded-lg border bg-card p-4 text-card-foreground shadow-sm">
+    <article
+      id={discussed ? retroSourceAnchor(room, "note", note.id) : undefined}
+      tabIndex={discussed ? -1 : undefined}
+      className="scroll-mt-24 space-y-3 rounded-lg border bg-card p-4 text-card-foreground shadow-sm"
+    >
       <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
         <span className="min-w-0 break-words">
           {author}
@@ -524,6 +564,46 @@ function NoteCard({
           </p>
         )
       )}
+      {discussed && (
+        <DiscussionNoteTools
+          note={note}
+          room={room}
+          selfId={selfId}
+          disabled={disabled}
+          send={send}
+          moderator={moderator}
+        />
+      )}
     </article>
+  );
+}
+
+function DiscussionNoteTools({
+  note,
+  room,
+  selfId,
+  disabled,
+  send,
+  moderator,
+}: BoardProps & { note: RetroNote; moderator: boolean }) {
+  return (
+    <>
+      {moderator && room.phase === "discuss" && (
+        <LinkedActionEditor
+          room={room}
+          kind="note"
+          id={note.id}
+          disabled={disabled}
+          send={send}
+        />
+      )}
+      <NoteComments
+        note={note}
+        room={room}
+        selfId={selfId}
+        disabled={disabled}
+        send={send}
+      />
+    </>
   );
 }

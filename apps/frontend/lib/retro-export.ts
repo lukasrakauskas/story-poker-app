@@ -2,9 +2,18 @@ import {
   actionOwnerLabel,
   retroPublicRoomSchema,
   type RetroRoom,
+  type RetroAction,
 } from "shared/retrospective";
+import {
+  retroActionSourceInfo,
+  retroSourceAnchor,
+} from "./retro-action-source";
 import { publicRetro } from "./retro-history";
-import { retroPriorities, priorityLabel } from "shared/retro-priorities";
+import {
+  retroNoteTargets,
+  retroPriorities,
+  priorityLabel,
+} from "shared/retro-priorities";
 
 function rankedLines(room: RetroRoom, markdown: boolean): string[] {
   const escape = markdown ? escapeMarkdown : (text: string) => text;
@@ -12,6 +21,20 @@ function rankedLines(room: RetroRoom, markdown: boolean): string[] {
     "",
     markdown ? "## Discussion priorities" : "Discussion priorities",
   ];
+  const anchors = new Set(
+    markdown
+      ? room.actions.flatMap((action) =>
+          action.source
+            ? [retroActionSourceInfo(room, action.source).anchor]
+            : []
+        )
+      : []
+  );
+  const fragment = (kind: "group" | "note" | "comment", id: string) => {
+    if (!anchors.size) return "";
+    const anchor = retroSourceAnchor(room, kind, id);
+    return anchors.has(anchor) ? `<a id="${anchor}"></a>` : "";
+  };
   for (const target of retroPriorities(room)) {
     const grouped =
       target.notes.length > 1
@@ -19,10 +42,14 @@ function rankedLines(room: RetroRoom, markdown: boolean): string[] {
         : "";
     lines.push(
       "",
-      `${markdown ? "### " : ""}${priorityLabel(target)} · ${target.voteCount ?? 0} votes${grouped}`,
-      ...target.notes.map(
-        (note) => `- ${escape(note.text)} — ${escape(note.authorName)}`
-      )
+      `${markdown ? "### " : ""}${target.note.stackId ? fragment("group", target.note.stackId) : ""}${priorityLabel(target)} · ${target.voteCount ?? 0} votes${grouped}`,
+      ...target.notes.flatMap((note) => [
+        `- ${fragment("note", note.id)}${escape(note.text)} — ${escape(note.authorName)}`,
+        ...(note.comments ?? []).map(
+          (comment) =>
+            `  - ${fragment("comment", comment.id)}Comment by ${escape(comment.authorName)}${comment.edited ? " (edited)" : ""}: ${escape(comment.text)}`
+        ),
+      ])
     );
   }
   return lines;
@@ -45,6 +72,35 @@ function escapeMarkdown(value: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;")
     .replace(/\r\n?|\n/g, "<br>");
+}
+
+function laneLines(room: RetroRoom, markdown: boolean): string[] {
+  const escape = markdown ? escapeMarkdown : (text: string) => text;
+  return columns.flatMap((column) => [
+    "",
+    `${markdown ? "## " : ""}${column.title}`,
+    ...retroNoteTargets({
+      notes: room.notes.filter((note) => note.column === column.id),
+    }).flatMap(({ notes }) => [
+      ...(notes.length > 1 ? [`- Group of ${notes.length} notes`] : []),
+      ...notes.map(
+        (note) =>
+          `${notes.length > 1 ? "  " : ""}- ${escape(note.text)} — ${escape(note.authorName)}`
+      ),
+    ]),
+  ]);
+}
+
+function actionSourceLine(
+  room: RetroRoom,
+  action: RetroAction,
+  markdown: boolean
+): string {
+  if (!action.source) return "";
+  const { label, anchor, removed } = retroActionSourceInfo(room, action.source);
+  const text = markdown ? escapeMarkdown(label) : label;
+  const linked = markdown && anchor ? `[${text}](#${anchor})` : text;
+  return ` · Source: ${linked}${removed ? ` (${removed} removed)` : ""}`;
 }
 
 export function roomAsMarkdown(
@@ -71,26 +127,14 @@ export function roomAsMarkdown(
   if (snapshot.phase === "discuss" || snapshot.phase === "closed") {
     lines.push(...rankedLines(snapshot, true));
   } else {
-    for (const column of columns) {
-      lines.push("", `## ${column.title}`);
-      for (const note of snapshot.notes
-        .filter((item) => item.column === column.id)
-        .sort((a, b) => (b.voteCount ?? -1) - (a.voteCount ?? -1))) {
-        const author = note.authorName;
-        const votes =
-          note.voteCount === null ? "" : `**${note.voteCount} votes** · `;
-        lines.push(
-          `- ${votes}${escapeMarkdown(note.text)} — ${escapeMarkdown(author)}`
-        );
-      }
-    }
+    lines.push(...laneLines(snapshot, true));
   }
   lines.push(
     "",
     "## Action items",
     ...snapshot.actions.map(
       (action) =>
-        `- [${action.done ? "x" : " "}] ${escapeMarkdown(action.text)} — Owner: ${escapeMarkdown(actionOwnerLabel(action.owner))}`
+        `- [${action.done ? "x" : " "}] ${escapeMarkdown(action.text)} — Owner: ${escapeMarkdown(actionOwnerLabel(action.owner))}${actionSourceLine(snapshot, action, true)}`
     )
   );
   return `${lines.join("\n")}\n`;
@@ -114,24 +158,14 @@ export function roomAsText(room: RetroRoom, viewerId?: string | null): string {
   if (snapshot.phase === "discuss" || snapshot.phase === "closed") {
     lines.push(...rankedLines(snapshot, false));
   } else {
-    for (const column of columns) {
-      lines.push("", column.title);
-      for (const note of snapshot.notes
-        .filter((item) => item.column === column.id)
-        .sort((a, b) => (b.voteCount ?? -1) - (a.voteCount ?? -1))) {
-        const author = note.authorName;
-        const votes =
-          note.voteCount === null ? "" : `[${note.voteCount} votes] `;
-        lines.push(`- ${votes}${note.text} — ${author}`);
-      }
-    }
+    lines.push(...laneLines(snapshot, false));
   }
   lines.push(
     "",
     "Action items",
     ...snapshot.actions.map(
       (action) =>
-        `- [${action.done ? "x" : " "}] ${action.text} — ${actionOwnerLabel(action.owner)}`
+        `- [${action.done ? "x" : " "}] ${action.text} — ${actionOwnerLabel(action.owner)}${actionSourceLine(snapshot, action, false)}`
     )
   );
   return lines.join("\n");

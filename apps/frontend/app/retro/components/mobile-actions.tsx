@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import type { RetroRoom } from "shared/retrospective";
 import type { RetroSession } from "../../../hooks/use-retro-socket";
 import { Button } from "ui/components/button";
@@ -39,9 +39,11 @@ export function MobileActions({
   disabled: boolean;
   send: RetroSession["send"];
 }) {
+  const [open, setOpen] = useState(false);
+  const sourceAnchor = useRef<string | null>(null);
   return (
     <div className="sticky top-2 z-20 rounded-lg border bg-background p-2 shadow-sm">
-      <Sheet>
+      <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <Button variant="secondary" className="w-full">
             Action items · {room.actions.length} (
@@ -50,6 +52,15 @@ export function MobileActions({
         </SheetTrigger>
         <SheetContent
           side="bottom"
+          onCloseAutoFocus={(event) => {
+            const anchor = sourceAnchor.current;
+            sourceAnchor.current = null;
+            const target = anchor ? document.getElementById(anchor) : null;
+            if (!target) return;
+            event.preventDefault();
+            target.focus({ preventScroll: true });
+            target.scrollIntoView();
+          }}
           className="max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-xl pb-[max(1rem,env(safe-area-inset-bottom))]"
         >
           <SheetHeader className="pr-12">
@@ -65,6 +76,10 @@ export function MobileActions({
               moderator={moderator}
               disabled={disabled}
               send={send}
+              onFollowSource={(anchor) => {
+                sourceAnchor.current = anchor;
+                setOpen(false);
+              }}
             />
           </div>
         </SheetContent>
