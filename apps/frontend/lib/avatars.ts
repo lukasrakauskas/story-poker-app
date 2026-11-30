@@ -18,4 +18,5 @@ export const AVATARS = [
   "ThisIsFine.webp",
   "VeryPog.webp",
   "WeirdCat.webp",
+  "dancing.webp",
 ] as const;

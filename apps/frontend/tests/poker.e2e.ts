@@ -192,10 +192,20 @@ test("room controls persist and protect a planning session", async ({
   ).toHaveAttribute("aria-pressed", "false");
 
   await page.getByRole("button", { name: "Change your avatar" }).click();
-  await page.getByRole("menuitem", { name: "Use avatar 2" }).click();
+  await page
+    .getByRole("menuitem", { name: "Use avatar 2", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "Change your avatar" }).locator("img")
   ).toHaveAttribute("src", /Amogus\.webp/);
+
+  await page.getByRole("button", { name: "Change your avatar" }).click();
+  await page
+    .getByRole("menuitem", { name: "Use avatar 20", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Change your avatar" }).locator("img")
+  ).toHaveAttribute("src", /dancing\.webp/);
 
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
