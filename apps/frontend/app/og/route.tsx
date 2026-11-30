@@ -1,8 +1,47 @@
 import { ImageResponse } from "next/og";
+import QRCode from "qrcode";
+import { getSiteOrigin, roomSocialPath } from "../../lib/site-metadata";
 
-export const runtime = "edge";
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const kind = searchParams.get("kind");
+  const room = searchParams.get("room");
+  const path = roomSocialPath(kind, room);
+  if (path) {
+    const origin = getSiteOrigin();
+    const qr = await QRCode.toDataURL(new URL(path, origin).href, {
+      errorCorrectionLevel: "M",
+      width: 400,
+    });
+    return new ImageResponse(
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          width: "100%",
+          height: "100%",
+          padding: 88,
+          color: "#fff",
+          background: "#030712",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <span style={{ fontSize: 30, color: "#f9cb28" }}>Story Poker</span>
+          <span style={{ fontSize: 58, fontWeight: 700 }}>
+            {kind === "retro" ? "Retrospective room" : "Planning room"}
+          </span>
+          <span style={{ fontSize: 28 }}>Scan to join</span>
+        </div>
+        <img src={qr} width={400} height={400} alt="Room invitation QR code" />
+      </div>,
+      { width: 1200, height: 630 }
+    );
+  }
 
-export async function GET() {
+  if (kind !== null || room !== null)
+    return new Response(null, { status: 400 });
+
   return new ImageResponse(
     <div
       style={{

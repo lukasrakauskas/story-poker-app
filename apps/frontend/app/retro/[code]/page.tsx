@@ -1,4 +1,4 @@
-import { createRetrospectiveMetadata } from "../../../lib/site-metadata";
+import { createRoomMetadata } from "../../../lib/site-metadata";
 import { RetroWorkspace } from "../components/retro-workspace";
 
 export async function generateMetadata({
@@ -7,7 +7,7 @@ export async function generateMetadata({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  return createRetrospectiveMetadata(`/retro/${encodeURIComponent(code)}`);
+  return createRoomMetadata("retro", code);
 }
 
 export default async function RetroRoomPage({
