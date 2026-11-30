@@ -4,9 +4,21 @@ Notable changes to Story Poker are recorded here. The dates for untagged milesto
 
 ## Unreleased
 
+## 1.1.0 - 2026-11-30
+
 ### Added
 
 - A changelog in the app and the repository.
+- Story Poker has new browser and home-screen icons and an animated avatar.
+- Shared links to planning and retrospective rooms show a scannable QR code in their social previews.
+- Participants can attach a GIF to retrospective notes and comment on individual notes during discussion. Moderators can create action items linked to a note or stack, or turn a comment into an action item. Retrospective history and exports preserve comments and action sources.
+- Moderators can run synchronized timers for planning poker voting and results discussion, and for any active retrospective phase.
+- Retrospective participants can see how many notes the room has submitted during Write and who has voted during Vote. Everyone can see the readiness count during Write and Vote.
+
+### Changed
+
+- Planning poker uses color-coded voting badges. Voting progress counts connected participants, and a returning participant’s vote counts again before reveal.
+- Room controls stay in view on larger screens, with independently scrollable participant lists. Planning moderators can open the room’s invitation QR code from a button next to the invite link.
 
 ## 2026-09-22
 
