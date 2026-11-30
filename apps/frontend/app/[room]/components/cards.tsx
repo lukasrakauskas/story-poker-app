@@ -12,6 +12,7 @@ import {
 import { usePlanning } from "../../../lib/planning-context";
 import { cn } from "ui/utils";
 import { Results } from "./results";
+import { votingBadgeColors } from "./voting-badge-colors";
 
 export function Cards() {
   const { vote, castVote, removeVote, results, planningState, cardSet } =
@@ -29,7 +30,12 @@ export function Cards() {
             />
             {revealed ? "Round results" : "Choose your estimate"}
           </h1>
-          <Badge variant={revealed ? "secondary" : "outline"}>
+          <Badge
+            className={cn(
+              "w-28",
+              votingBadgeColors[revealed ? "revealed" : "pending"]
+            )}
+          >
             {revealed ? "Revealed" : "Private voting"}
           </Badge>
         </div>

@@ -11,6 +11,8 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from "ui/components/empty";
+import { cn } from "ui/utils";
+import { votingBadgeColors } from "./voting-badge-colors";
 
 type ResultDatum = {
   estimate: string;
@@ -121,16 +123,33 @@ export function Results({
                 <Badge variant="secondary">
                   {total} {total === 1 ? "vote" : "votes"} cast
                 </Badge>
-                <Badge variant="outline">{resultBadge}</Badge>
+                <Badge
+                  className={
+                    votingBadgeColors[
+                      data.length === 1
+                        ? "complete"
+                        : leaders.length === 1
+                          ? "revealed"
+                          : "pending"
+                    ]
+                  }
+                >
+                  {resultBadge}
+                </Badge>
               </div>
             </div>
             <ul aria-label="Estimates and vote counts" className="space-y-3">
               {data.map((item) => (
                 <li key={item.estimate} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="min-w-0 break-words font-semibold">
+                    <Badge
+                      className={cn(
+                        "min-w-0 shrink text-left whitespace-normal [overflow-wrap:anywhere]",
+                        votingBadgeColors.revealed
+                      )}
+                    >
                       {item.estimate}
-                    </span>
+                    </Badge>
                     <span className="shrink-0 tabular-nums text-muted-foreground">
                       {item.count} {item.count === 1 ? "vote" : "votes"} ·{" "}
                       {Math.round((item.count / total) * 100)}%
