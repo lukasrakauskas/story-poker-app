@@ -1,10 +1,13 @@
-import { Metadata } from "next";
+import { createRoomMetadata } from "../../lib/site-metadata";
 import RoomOrJoin from "./room-or-join";
 
-export const metadata: Metadata = {
-  title: "Story Poker",
-  description: "Join a planning room",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ room: string }>;
+}) {
+  return createRoomMetadata("poker", (await params).room);
+}
 
 export default async function RoomPage({
   params,

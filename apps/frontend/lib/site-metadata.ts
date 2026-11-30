@@ -59,10 +59,43 @@ export function createRetrospectiveMetadata(path = "/retro"): Metadata {
   };
 }
 
+export type SocialRoomKind = "poker" | "retro";
+
+export function roomSocialPath(kind: string | null, code: string | null) {
+  if (
+    (kind !== "poker" && kind !== "retro") ||
+    !code ||
+    !/^[a-zA-Z0-9_-]{1,64}$/.test(code)
+  ) {
+    return null;
+  }
+  return kind === "retro" ? `/retro/${code}` : `/${code}`;
+}
+
+export function createRoomMetadata(
+  kind: SocialRoomKind,
+  code: string
+): Metadata {
+  const path = roomSocialPath(kind, code);
+  const title = kind === "retro" ? RETROSPECTIVE_TITLE : POKER_TITLE;
+  const description =
+    kind === "retro" ? RETROSPECTIVE_DESCRIPTION : "Join a planning room";
+  const image = path
+    ? `${SOCIAL_IMAGE_PATH}?${new URLSearchParams({ kind, room: code })}`
+    : SOCIAL_IMAGE_PATH;
+  return {
+    title,
+    description,
+    ...(path && { alternates: { canonical: path } }),
+    ...createSocialMetadata(title, description, path ?? "/", image),
+  };
+}
+
 function createSocialMetadata(
   title: string,
   description: string,
-  url: string
+  url: string,
+  image = SOCIAL_IMAGE_PATH
 ): Pick<Metadata, "openGraph" | "twitter"> {
   return {
     openGraph: {
@@ -71,13 +104,29 @@ function createSocialMetadata(
       title,
       description,
       siteName: POKER_TITLE,
-      images: [{ url: SOCIAL_IMAGE_PATH }],
+      images: [
+        {
+          url: image,
+          alt:
+            image === SOCIAL_IMAGE_PATH
+              ? "Story Poker"
+              : "Scan to join the room",
+        },
+      ],
     },
     twitter: {
       title,
       description,
       card: "summary_large_image",
-      images: [{ url: SOCIAL_IMAGE_PATH }],
+      images: [
+        {
+          url: image,
+          alt:
+            image === SOCIAL_IMAGE_PATH
+              ? "Story Poker"
+              : "Scan to join the room",
+        },
+      ],
     },
   };
 }
