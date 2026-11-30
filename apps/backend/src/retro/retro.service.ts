@@ -3,8 +3,11 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { nanoid } from 'nanoid';
 import {
   retroPublicRoomSchema,
+  RETRO_MAX_COMMENTS,
+  RETRO_MAX_NOTE_COMMENTS,
   retroRecipientEnvelopeSchema,
   type RetroCommand,
+  type RetroActionSource,
   type RetroActionAssignment,
   type RetroActionOwner,
   type RetroRememberedIdentity,
@@ -588,7 +591,7 @@ export class RetroService {
 
   private projectRoom(room: StoredRetroRoom, memberId: string): RetroRoom {
     const { readyMemberIds } = room;
-    // Writing is private even for moderators. Advancing to vote changes the
+    // Writing is private even for moderators. Advancing to grouping changes the
     // phase before one broadcast reveals the complete board to everyone.
     const notes =
       room.phase === 'write'
@@ -737,6 +740,7 @@ export class RetroService {
               authorName: member.name,
               column: command.column,
               text: command.text,
+              ...(command.gif && { gif: command.gif }),
               stackId: null,
               voterIds: [],
             });
@@ -750,6 +754,8 @@ export class RetroService {
                 'You can only change your own notes.',
               );
             note.text = command.text;
+            if (command.gif === null) delete note.gif;
+            else if (command.gif) note.gif = command.gif;
             return { result: undefined };
           }
           case 'delete-note': {
@@ -875,21 +881,31 @@ export class RetroService {
             }
             return { result: undefined };
           }
-          case 'add-action':
+          case 'add-action': {
             this.requireModerator(member);
             this.requirePhase(room, 'discuss');
-            if (room.actions.length >= MAX_ACTIONS)
-              throw new RetroError(
-                'capacity',
-                'This room has reached its 100-action limit.',
-              );
-            room.actions.push({
-              id: nanoid(),
-              text: command.text,
-              owner: this.actionOwner(room, command.owner),
-              done: false,
-            });
+            let source: RetroActionSource | undefined;
+            if (command.source) {
+              const { kind, id } = command.source;
+              const note =
+                kind === 'group'
+                  ? room.notes.find((item) => item.stackId === id)
+                  : this.note(room, id);
+              if (!note)
+                throw new RetroError(
+                  'not-found',
+                  'That group no longer exists.',
+                );
+              source = { kind, id, label: note.text };
+            }
+            this.addAction(
+              room,
+              command.text,
+              this.actionOwner(room, command.owner),
+              source,
+            );
             return { result: undefined };
+          }
           case 'edit-action': {
             this.requireModerator(member);
             this.requirePhase(room, 'discuss');
@@ -900,6 +916,12 @@ export class RetroService {
                 'That action no longer exists.',
               );
             const owner = this.actionOwner(room, command.owner, action.owner);
+            this.requireDistinctAction(
+              room,
+              command.text,
+              action.source,
+              action.id,
+            );
             action.text = command.text;
             action.owner = owner;
             return { result: undefined };
@@ -919,6 +941,78 @@ export class RetroService {
               room.actions = room.actions.filter(
                 (action) => action.id !== command.id,
               );
+            return { result: undefined };
+          }
+          case 'add-comment': {
+            this.requirePhase(room, 'discuss');
+            const note = this.note(room, command.noteId);
+            const total = room.notes.reduce(
+              (sum, item) => sum + (item.comments?.length ?? 0),
+              0,
+            );
+            if (total >= RETRO_MAX_COMMENTS)
+              throw new RetroError(
+                'capacity',
+                `This room has reached its ${RETRO_MAX_COMMENTS}-comment limit.`,
+              );
+            const comments = (note.comments ??= []);
+            if (comments.length >= RETRO_MAX_NOTE_COMMENTS)
+              throw new RetroError(
+                'capacity',
+                `This note has reached its ${RETRO_MAX_NOTE_COMMENTS}-comment limit.`,
+              );
+            comments.push({
+              id: nanoid(),
+              authorId: member.id,
+              authorName: member.name,
+              text: command.text,
+              edited: false,
+            });
+            return { result: undefined };
+          }
+          case 'edit-comment':
+          case 'delete-comment':
+          case 'promote-comment': {
+            this.requirePhase(room, 'discuss');
+            const note = this.note(room, command.noteId);
+            const comment = note.comments?.find(
+              (item) => item.id === command.id,
+            );
+            if (!comment)
+              throw new RetroError(
+                'not-found',
+                'That comment no longer exists.',
+              );
+            if (command.type === 'promote-comment') {
+              this.requireModerator(member);
+              this.addAction(
+                room,
+                comment.text,
+                { kind: 'unassigned' },
+                {
+                  kind: 'comment',
+                  id: comment.id,
+                  noteId: note.id,
+                  label: note.text,
+                  authorName: comment.authorName,
+                },
+              );
+            } else if (command.type === 'edit-comment') {
+              if (comment.authorId !== member.id)
+                throw new RetroError(
+                  'forbidden',
+                  'You can only edit your own comments.',
+                );
+              if (comment.text !== command.text) {
+                comment.text = command.text;
+                comment.edited = true;
+              }
+            } else {
+              if (comment.authorId !== member.id) this.requireModerator(member);
+              note.comments = note.comments?.filter(
+                (item) => item.id !== comment.id,
+              );
+            }
             return { result: undefined };
           }
         }
@@ -1090,6 +1184,51 @@ export class RetroService {
       'not-found',
       'That action owner is no longer in the room. Choose another owner.',
     );
+  }
+
+  private addAction(
+    room: StoredRetroRoom,
+    text: string,
+    owner: RetroActionOwner,
+    source: RetroActionSource | undefined,
+  ) {
+    this.requireDistinctAction(room, text, source);
+    if (room.actions.length >= MAX_ACTIONS)
+      throw new RetroError(
+        'capacity',
+        'This room has reached its 100-action limit.',
+      );
+    room.actions.push({
+      id: nanoid(),
+      text,
+      owner,
+      done: false,
+      ...(source ? { source } : {}),
+    });
+  }
+
+  private requireDistinctAction(
+    room: StoredRetroRoom,
+    text: string,
+    source: RetroActionSource | undefined,
+    existingId?: string,
+  ) {
+    if (!source) return;
+    const normalize = (value: string) =>
+      value.trim().replace(/\s+/g, ' ').toLowerCase();
+    const duplicate = room.actions.some(
+      (action) =>
+        action.id !== existingId &&
+        action.source?.kind === source.kind &&
+        action.source.id === source.id &&
+        (source.kind === 'comment' ||
+          normalize(action.text) === normalize(text)),
+    );
+    if (duplicate)
+      throw new RetroError(
+        'duplicate-action',
+        'An action already exists for this source and next step.',
+      );
   }
 
   private requirePhase(room: StoredRetroRoom, phase: RetroRoom['phase']) {

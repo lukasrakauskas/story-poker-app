@@ -97,6 +97,17 @@ function projectActionOwner(value: unknown): unknown {
   return value;
 }
 
+function projectActionSource(value: unknown): unknown {
+  const source = record(value);
+  if (!source) return value;
+  return pick(
+    source,
+    source.kind === "comment"
+      ? ["kind", "id", "label", "authorName", "noteId"]
+      : ["kind", "id", "label"]
+  );
+}
+
 /**
  * Archive/export sanitization is an allowlist projection, not network parsing.
  * It deliberately drops credentials and future private fields before the
@@ -118,18 +129,40 @@ function projectPublicRoom(value: unknown): unknown {
         )
       : source.members,
     notes: Array.isArray(source.notes)
-      ? source.notes.map((note) =>
-          pick(note, [
-            "id",
-            "authorId",
-            "authorName",
-            "column",
-            "text",
-            "stackId",
-            "voteCount",
-            "votedBySelf",
-          ])
-        )
+      ? source.notes.map((note) => {
+          const projected = record(note);
+          if (!projected) return note;
+          return {
+            ...record(
+              pick(projected, [
+                "id",
+                "authorId",
+                "authorName",
+                "column",
+                "text",
+                "stackId",
+                "voteCount",
+                "votedBySelf",
+              ])
+            ),
+            ...(Array.isArray(projected.comments)
+              ? {
+                  comments: projected.comments.map((comment) =>
+                    pick(comment, [
+                      "id",
+                      "text",
+                      "authorId",
+                      "authorName",
+                      "edited",
+                    ])
+                  ),
+                }
+              : {}),
+            ...(projected.gif !== undefined && {
+              gif: pick(projected.gif, ["url", "alt"]),
+            }),
+          };
+        })
       : source.notes,
     actions: Array.isArray(source.actions)
       ? source.actions.map((action) => {
@@ -138,6 +171,9 @@ function projectPublicRoom(value: unknown): unknown {
           return {
             ...record(pick(projected, ["id", "text", "done"])),
             owner: projectActionOwner(projected.owner),
+            ...(projected.source === undefined
+              ? {}
+              : { source: projectActionSource(projected.source) }),
           };
         })
       : source.actions,

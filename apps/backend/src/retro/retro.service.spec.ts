@@ -1,3 +1,4 @@
+import { RETRO_MAX_NOTE_COMMENTS } from 'shared/retrospective';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ParticipantService } from '../collaboration/participant.service.js';
 import {
@@ -627,6 +628,48 @@ describe('retrospective workflow', () => {
     ).toBeNull();
   });
 
+  it('requires moderator advancement through grouping and prevents voting while arranging', async () => {
+    const id = await add();
+    const move = {
+      type: 'move-note',
+      id,
+      column: 'ideas',
+      beforeId: null,
+      stackWithId: null,
+      moveStack: false,
+    } as const;
+    await expect(service.mutate(owner, move)).rejects.toMatchObject({
+      code: 'wrong-phase',
+    });
+    await expect(
+      service.mutate(guest, { type: 'advance' }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await service.mutate(owner, { type: 'advance' });
+    expect((await service.snapshot(guest)).phase).toBe('group');
+
+    await expect(
+      service.mutate(guest, { type: 'advance' }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      service.mutate(guest, { type: 'toggle-vote', id }),
+    ).rejects.toMatchObject({ code: 'wrong-phase' });
+    await expect(
+      service.mutate(owner, { type: 'edit-note', id, text: 'New content' }),
+    ).rejects.toMatchObject({ code: 'wrong-phase' });
+    await service.mutate(guest, move);
+    await service.disconnect(guest);
+    const resumed = await service.resume(guest.code, guest.token);
+    expect(await service.snapshot(resumed)).toMatchObject({
+      phase: 'group',
+      notes: [{ id, column: 'ideas', voteCount: null }],
+    });
+    await service.mutate(owner, { type: 'advance' });
+    expect((await service.snapshot(guest)).phase).toBe('vote');
+    await expect(service.mutate(guest, move)).rejects.toMatchObject({
+      code: 'wrong-phase',
+    });
+  });
+
   it('keeps every arranged note as an individual voting target', async () => {
     const first = await add('Slow reviews');
     const second = await add('Long feedback loops');
@@ -860,6 +903,159 @@ describe('retrospective workflow', () => {
     expect(await service.snapshot(guest)).toEqual(final);
     await expect(service.join(owner.code, 'Carol')).rejects.toThrow('complete');
     expect(await service.snapshot(owner)).toEqual(final);
+  });
+
+  it('links distinct actions to notes and stacks and keeps the references when sources disappear', async () => {
+    const first = await add('First note');
+    const second = await add('Second note');
+    await service.mutate(owner, { type: 'advance' });
+    await service.mutate(guest, {
+      type: 'move-note',
+      id: second,
+      column: 'went-well',
+      beforeId: null,
+      stackWithId: first,
+      moveStack: false,
+    });
+    const groupId = (await service.snapshot(owner)).notes[0].stackId!;
+    await service.mutate(owner, { type: 'advance' });
+    await service.mutate(owner, { type: 'advance' });
+    const linked = {
+      type: 'add-action',
+      text: 'Try pairing',
+      owner: { kind: 'unassigned' },
+      source: { kind: 'group', id: groupId },
+    } as const;
+    await expect(service.mutate(guest, linked)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    const outcomes = await Promise.allSettled([
+      service.mutate(owner, linked),
+      service.mutate(owner, { ...linked, text: 'try  PAIRING' }),
+    ]);
+    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    await service.mutate(owner, { ...linked, text: 'Schedule a review' });
+    await service.mutate(owner, {
+      ...linked,
+      source: { kind: 'note', id: second },
+    });
+    await service.mutate(owner, { type: 'delete-note', id: second });
+    const snapshot = await service.snapshot(guest);
+    expect(snapshot.notes[0].stackId).toBeNull();
+    expect(snapshot.actions.map((action) => action.source)).toEqual([
+      { kind: 'group', id: groupId, label: 'First note' },
+      { kind: 'group', id: groupId, label: 'First note' },
+      { kind: 'note', id: second, label: 'Second note' },
+    ]);
+    await expect(service.mutate(owner, linked)).rejects.toMatchObject({
+      code: 'not-found',
+    });
+    await service.mutate(owner, { type: 'advance' });
+    const resumed = await service.resume(guest.code, guest.token);
+    expect((await service.snapshot(resumed)).actions).toEqual(snapshot.actions);
+  });
+
+  it('enforces comment permissions and preserves promoted actions across source edits and moderation', async () => {
+    const noteId = await add();
+    const post = {
+      type: 'add-comment',
+      noteId,
+      text: 'Share the playbook',
+    } as const;
+    await expect(service.mutate(guest, post)).rejects.toMatchObject({
+      code: 'wrong-phase',
+    });
+    for (let i = 0; i < 3; i++)
+      await service.mutate(owner, { type: 'advance' });
+    await service.mutate(guest, post);
+    const comment = (await service.prepareBroadcast(owner.code)).room.notes[0]
+      .comments![0];
+    expect(comment).toMatchObject({
+      authorId: guest.id,
+      authorName: 'Bobby',
+      text: post.text,
+    });
+    const edit = {
+      type: 'edit-comment',
+      noteId,
+      id: comment.id,
+      text: 'Share the revised playbook',
+    } as const;
+    const promote = {
+      type: 'promote-comment',
+      noteId,
+      id: comment.id,
+    } as const;
+    const third = await service.join(owner.code, 'Carol');
+    await expect(
+      service.mutate(third, { ...promote, type: 'delete-comment' }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(service.mutate(owner, edit)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(service.mutate(guest, promote)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await service.mutate(owner, promote);
+    await expect(service.mutate(owner, promote)).rejects.toMatchObject({
+      code: 'duplicate-action',
+    });
+    await service.mutate(guest, edit);
+    await service.disconnect(guest);
+    const resumed = await service.resume(guest.code, guest.token);
+    expect(
+      (await service.snapshot(resumed)).notes[0].comments![0],
+    ).toMatchObject({
+      id: comment.id,
+      edited: true,
+      text: edit.text,
+    });
+    await service.mutate(owner, { ...promote, type: 'delete-comment' });
+    await service.mutate(owner, { type: 'advance' });
+    const snapshot = await service.snapshot(owner);
+    expect(snapshot.notes[0].comments).toEqual([]);
+    expect(snapshot.actions).toEqual([
+      {
+        id: expect.any(String),
+        done: false,
+        text: post.text,
+        owner: { kind: 'unassigned' },
+        source: {
+          kind: 'comment',
+          id: comment.id,
+          noteId,
+          label: 'Great teamwork',
+          authorName: 'Bobby',
+        },
+      },
+    ]);
+    await expect(service.mutate(guest, post)).rejects.toMatchObject({
+      code: 'room-closed',
+    });
+  });
+
+  it('rejects blank or oversized comments and enforces thread capacity', async () => {
+    const noteId = await add();
+    const post = { type: 'add-comment', noteId, text: 'Follow up' } as const;
+    expect(retroCommandSchema.safeParse({ ...post, text: ' ' }).success).toBe(
+      false,
+    );
+    expect(
+      retroCommandSchema.safeParse({ ...post, text: 'x'.repeat(501) }).success,
+    ).toBe(false);
+    for (let i = 0; i < 3; i++)
+      await service.mutate(owner, { type: 'advance' });
+    for (let i = 0; i < RETRO_MAX_NOTE_COMMENTS; i++)
+      await service.mutate(guest, { ...post, text: `Follow up ${i}` });
+    await expect(service.mutate(guest, post)).rejects.toMatchObject({
+      code: 'capacity',
+    });
+    expect((await service.snapshot(owner)).notes[0].comments).toHaveLength(
+      RETRO_MAX_NOTE_COMMENTS,
+    );
   });
 
   it('captures moderator-owned actions and closes read-only', async () => {

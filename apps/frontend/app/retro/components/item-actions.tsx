@@ -28,7 +28,7 @@ export function ItemActions({
   onEdit,
   onDelete,
 }: {
-  kind: "note" | "action";
+  kind: "note" | "action" | "comment";
   text: string;
   disabled: boolean;
   onEdit?: () => void;

@@ -8,7 +8,7 @@ type Target = {
 };
 
 /** Keep unnamed stacks together as one discussion target. */
-function discussionTargets(room: Pick<RetroRoom, "notes">): Target[] {
+export function retroNoteTargets(room: Pick<RetroRoom, "notes">): Target[] {
   const seen = new Set<string>();
   const targets: Target[] = [];
   for (const note of room.notes) {
@@ -48,7 +48,7 @@ function discussionTargets(room: Pick<RetroRoom, "notes">): Target[] {
 export function retroPriorities(
   room: Pick<RetroRoom, "notes">
 ): (Target & { rank: number; tied: boolean })[] {
-  const targets = discussionTargets(room);
+  const targets = retroNoteTargets(room);
   const order = new Map(room.notes.map((note, index) => [note.id, index]));
   targets.sort(
     (a, b) =>

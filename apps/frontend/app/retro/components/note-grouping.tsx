@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { Badge } from "ui/components/badge";
 import { ItemActions } from "./item-actions";
+import { NoteGif } from "./note-gif";
 import { columns } from "./note-board";
 
 const collisionDetection: CollisionDetection = (args) => {
@@ -446,6 +447,12 @@ function StackCard({
                 <p className="mt-1 text-xs text-muted-foreground">
                   {representative.authorName}
                 </p>
+                {representative.gif && (
+                  <NoteGif
+                    key={representative.gif.url}
+                    gif={representative.gif}
+                  />
+                )}
               </div>
             )}
             {moderator && !stacked && (
@@ -516,6 +523,7 @@ function StackedNote({
       <div className="min-w-0 flex-1">
         <p className="whitespace-pre-wrap break-words text-sm">{note.text}</p>
         <p className="text-xs text-muted-foreground">{note.authorName}</p>
+        {note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
       </div>
       {moderator && (
         <ItemActions

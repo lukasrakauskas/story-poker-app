@@ -28,6 +28,17 @@ async function drag(page: Page, handle: Locator, target: Locator) {
   await finishDrag(page, target);
 }
 
+async function expandStack(toggle: Locator) {
+  // The drag sensor briefly suppresses clicks after a pointer drop.
+  await expect(async () => {
+    if ((await toggle.getAttribute("aria-expanded")) === "false")
+      await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true", {
+      timeout: 300,
+    });
+  }).toPass({ timeout: 5_000 });
+}
+
 test("stacks notes across live lanes and shares interpolated drag presence", async ({
   page,
   browser,
@@ -95,7 +106,7 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   const stackToggle = page.getByRole("button", {
     name: /Second note.*2 matching notes/,
   });
-  await stackToggle.click();
+  await expandStack(stackToggle);
   await expect(page.getByText("First note", { exact: true })).toBeVisible();
 
   const ideas = page.getByRole("region", { name: "Ideas lane", exact: true });
@@ -114,9 +125,11 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   ).toBeVisible();
 
   // Expanding exposes original messages; dragging one out dissolves a singleton stack.
-  await page
-    .getByRole("button", { name: /Second note.*2 matching notes/ })
-    .click();
+  const movedStackToggle = ideas.getByRole("button", {
+    name: /Second note.*2 matching notes/,
+  });
+  await expect(movedStackToggle).toHaveAttribute("aria-expanded", "false");
+  await expandStack(movedStackToggle);
   await drag(
     page,
     page.getByRole("button", { name: "Drag note: First note", exact: true }),
@@ -190,5 +203,22 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   await expect(
     discussionGroup.getByText("1 vote across group", { exact: true })
   ).toBeVisible();
+  await discussionGroup
+    .getByRole("button", { name: "Create action from group", exact: true })
+    .click();
+  const editor = discussionGroup.getByRole("form", {
+    name: "New action from group",
+  });
+  await editor
+    .getByLabel("Next step", { exact: true })
+    .fill("Try one weekly review");
+  await editor.getByRole("button", { name: "Add action", exact: true }).click();
+  const source = page.getByRole("link", {
+    name: "Group: First note",
+    exact: true,
+  });
+  await expect(source).toBeVisible();
+  await source.click();
+  await expect(discussionGroup).toBeFocused();
   await guestContext.close();
 });

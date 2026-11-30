@@ -8,7 +8,11 @@ import { Button } from "ui/components/button";
 import { Label } from "ui/components/label";
 import { Badge } from "ui/components/badge";
 import { Textarea } from "ui/components/textarea";
+import { retroSourceAnchor } from "../../../lib/retro-action-source";
+import { LinkedActionEditor } from "./linked-action-editor";
+import { NoteComments } from "./note-comments";
 import { ItemActions } from "./item-actions";
+import { NoteGif, NoteGifEditor, useNoteGifDraft } from "./note-gif";
 
 export const columns: {
   id: RetroColumn;
@@ -217,14 +221,23 @@ function AddNote({
   onDraftChange?: (column: RetroColumn, hasDraft: boolean) => void;
 }) {
   const [text, setText] = useState("");
+  const gifDraft = useNoteGifDraft();
   return (
     <form
       className="space-y-2 pt-2"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!text.trim() || disabled) return;
-        if (await send({ type: "add-note", column, text: text.trim() })) {
+        if (!text.trim() || disabled || !gifDraft.canSave) return;
+        if (
+          await send({
+            type: "add-note",
+            column,
+            text: text.trim(),
+            ...(gifDraft.gif && { gif: gifDraft.gif }),
+          })
+        ) {
           setText("");
+          gifDraft.reset();
           onDraftChange?.(column, false);
         }
       }}
@@ -237,17 +250,27 @@ function AddNote({
         value={text}
         onChange={(event) => {
           setText(event.target.value);
-          onDraftChange?.(column, event.target.value.length > 0);
+          onDraftChange?.(
+            column,
+            event.target.value.length > 0 || gifDraft.hasFields
+          );
         }}
         placeholder="One thought per note…"
         required
         disabled={disabled}
       />
+      <NoteGifEditor
+        draft={gifDraft}
+        disabled={disabled}
+        onDraftChange={(hasGifDraft) =>
+          onDraftChange?.(column, !!text || hasGifDraft)
+        }
+      />
       <Button
         type="submit"
         variant="secondary"
         className="w-full"
-        disabled={disabled || !text.trim()}
+        disabled={disabled || !text.trim() || !gifDraft.canSave}
       >
         Add to {columns.find((item) => item.id === column)?.title.toLowerCase()}
       </Button>
@@ -317,6 +340,7 @@ function VotingTargetCard({
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
               {note.text}
             </p>
+            {note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
             <Button
               size="sm"
               variant={note.votedBySelf ? "default" : "outline"}
@@ -366,7 +390,15 @@ function DiscussionTargetCard({
     (member) => member.id === selfId && member.moderator
   );
   return (
-    <article className="overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm">
+    <article
+      id={
+        representative.stackId
+          ? retroSourceAnchor(room, "group", representative.stackId)
+          : undefined
+      }
+      tabIndex={-1}
+      className="scroll-mt-24 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm"
+    >
       <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-3">
         <Badge variant="secondary" size="count">
           {notes.length} grouped messages
@@ -377,7 +409,12 @@ function DiscussionTargetCard({
       </div>
       <div className="divide-y">
         {notes.map((note) => (
-          <section key={note.id} className="space-y-2 px-4 py-3">
+          <section
+            key={note.id}
+            id={retroSourceAnchor(room, "note", note.id)}
+            tabIndex={-1}
+            className="scroll-mt-24 space-y-3 px-4 py-3"
+          >
             <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
               <span className="min-w-0 break-words">
                 {note.authorName}
@@ -401,12 +438,32 @@ function DiscussionTargetCard({
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
               {note.text}
             </p>
+            {note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
+            <DiscussionNoteTools
+              note={note}
+              room={room}
+              selfId={selfId}
+              disabled={disabled}
+              send={send}
+              moderator={moderator}
+            />
           </section>
         ))}
       </div>
-      <p className="border-t px-4 py-3 text-xs font-medium text-muted-foreground">
-        {totalVotes} {totalVotes === 1 ? "vote" : "votes"} across group
-      </p>
+      <div className="space-y-2 border-t px-4 py-3">
+        <p className="text-xs font-medium text-muted-foreground">
+          {totalVotes} {totalVotes === 1 ? "vote" : "votes"} across group
+        </p>
+        {moderator && room.phase === "discuss" && representative.stackId && (
+          <LinkedActionEditor
+            room={room}
+            kind="group"
+            id={representative.stackId}
+            disabled={disabled}
+            send={send}
+          />
+        )}
+      </div>
     </article>
   );
 }
@@ -422,6 +479,7 @@ function NoteCard({
 }: BoardProps & { note: RetroNote; remaining: number; showColumn?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note.text);
+  const gifDraft = useNoteGifDraft();
   const own = note.authorId === selfId;
   const moderator = room.members.some(
     (member) => member.id === selfId && member.moderator
@@ -433,10 +491,15 @@ function NoteCard({
       (room.phase === "group" ||
         room.phase === "vote" ||
         room.phase === "discuss"));
+  const discussed = room.phase === "discuss" || room.phase === "closed";
   const voted = note.votedBySelf;
   const author = note.authorName;
   return (
-    <article className="space-y-3 rounded-lg border bg-card p-4 text-card-foreground shadow-sm">
+    <article
+      id={discussed ? retroSourceAnchor(room, "note", note.id) : undefined}
+      tabIndex={discussed ? -1 : undefined}
+      className="scroll-mt-24 space-y-3 rounded-lg border bg-card p-4 text-card-foreground shadow-sm"
+    >
       <div className="flex items-start justify-between gap-2 text-xs text-muted-foreground">
         <span className="min-w-0 break-words">
           {author}
@@ -456,6 +519,7 @@ function NoteCard({
               canEdit
                 ? () => {
                     setText(note.text);
+                    gifDraft.reset(note.gif);
                     setEditing(true);
                   }
                 : undefined
@@ -469,9 +533,14 @@ function NoteCard({
           className="space-y-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            if (disabled || !text.trim()) return;
+            if (disabled || !text.trim() || !gifDraft.canSave) return;
             if (
-              await send({ type: "edit-note", id: note.id, text: text.trim() })
+              await send({
+                type: "edit-note",
+                id: note.id,
+                text: text.trim(),
+                gif: gifDraft.gif ?? null,
+              })
             )
               setEditing(false);
           }}
@@ -487,8 +556,13 @@ function NoteCard({
             disabled={disabled}
             ref={focusEditor}
           />
+          <NoteGifEditor draft={gifDraft} disabled={disabled} />
           <div className="flex gap-2">
-            <Button size="sm" type="submit" disabled={disabled || !text.trim()}>
+            <Button
+              size="sm"
+              type="submit"
+              disabled={disabled || !text.trim() || !gifDraft.canSave}
+            >
               Save
             </Button>
             <Button
@@ -506,6 +580,7 @@ function NoteCard({
           {note.text}
         </p>
       )}
+      {!editing && note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
       {room.phase === "vote" ? (
         <Button
           size="sm"
@@ -524,6 +599,46 @@ function NoteCard({
           </p>
         )
       )}
+      {discussed && (
+        <DiscussionNoteTools
+          note={note}
+          room={room}
+          selfId={selfId}
+          disabled={disabled}
+          send={send}
+          moderator={moderator}
+        />
+      )}
     </article>
+  );
+}
+
+function DiscussionNoteTools({
+  note,
+  room,
+  selfId,
+  disabled,
+  send,
+  moderator,
+}: BoardProps & { note: RetroNote; moderator: boolean }) {
+  return (
+    <>
+      {moderator && room.phase === "discuss" && (
+        <LinkedActionEditor
+          room={room}
+          kind="note"
+          id={note.id}
+          disabled={disabled}
+          send={send}
+        />
+      )}
+      <NoteComments
+        note={note}
+        room={room}
+        selfId={selfId}
+        disabled={disabled}
+        send={send}
+      />
+    </>
   );
 }
