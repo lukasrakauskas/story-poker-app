@@ -28,6 +28,17 @@ async function drag(page: Page, handle: Locator, target: Locator) {
   await finishDrag(page, target);
 }
 
+async function expandStack(toggle: Locator) {
+  // The drag sensor briefly suppresses clicks after a pointer drop.
+  await expect(async () => {
+    if ((await toggle.getAttribute("aria-expanded")) === "false")
+      await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true", {
+      timeout: 300,
+    });
+  }).toPass({ timeout: 5_000 });
+}
+
 test("stacks notes across live lanes and shares interpolated drag presence", async ({
   page,
   browser,
@@ -95,7 +106,7 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   const stackToggle = page.getByRole("button", {
     name: /Second note.*2 matching notes/,
   });
-  await stackToggle.click();
+  await expandStack(stackToggle);
   await expect(page.getByText("First note", { exact: true })).toBeVisible();
 
   const ideas = page.getByRole("region", { name: "Ideas lane", exact: true });
@@ -118,7 +129,7 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
     name: /Second note.*2 matching notes/,
   });
   await expect(movedStackToggle).toHaveAttribute("aria-expanded", "false");
-  await movedStackToggle.click();
+  await expandStack(movedStackToggle);
   await drag(
     page,
     page.getByRole("button", { name: "Drag note: First note", exact: true }),
