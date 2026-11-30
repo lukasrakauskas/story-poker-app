@@ -740,6 +740,7 @@ export class RetroService {
               authorName: member.name,
               column: command.column,
               text: command.text,
+              ...(command.gif && { gif: command.gif }),
               stackId: null,
               voterIds: [],
             });
@@ -753,6 +754,8 @@ export class RetroService {
                 'You can only change your own notes.',
               );
             note.text = command.text;
+            if (command.gif === null) delete note.gif;
+            else if (command.gif) note.gif = command.gif;
             return { result: undefined };
           }
           case 'delete-note': {

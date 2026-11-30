@@ -285,6 +285,11 @@ export function RetroHistory() {
                                 <p className="whitespace-pre-wrap break-words">
                                   {note.text}
                                 </p>
+                                {note.gif && (
+                                  <p className="break-words">
+                                    GIF: {note.gif.alt}
+                                  </p>
+                                )}
                                 <p className="mt-1 text-muted-foreground">
                                   Votes hidden · {note.authorName}
                                 </p>

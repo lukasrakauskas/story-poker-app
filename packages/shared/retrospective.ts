@@ -46,6 +46,23 @@ export const retroTextSchema = z
   .trim()
   .min(1)
   .max(RETRO_MAX_TEXT_LENGTH);
+export const RETRO_GIF_MAX_BYTES = 2_000_000;
+export const RETRO_GIF_MAX_ALT_LENGTH = 160;
+export const retroGifUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .regex(
+    /^https:\/\/media[0-4]?\.giphy\.com\/media\/(?:v1\.[a-zA-Z0-9_-]+\/)?[a-zA-Z0-9]{1,64}\/(?:giphy(?:-downsized)?|100w|200w|200)\.gif(?:\?[a-zA-Z0-9_&=.%+-]*)?$/
+  );
+export const retroGifSchema = z
+  .object({
+    url: retroGifUrlSchema,
+    alt: z.string().trim().min(1).max(RETRO_GIF_MAX_ALT_LENGTH),
+  })
+  .strict();
+export type RetroGif = z.infer<typeof retroGifSchema>;
+
 export const retroPasswordSchema = z
   .string()
   .max(RETRO_MAX_PASSWORD_LENGTH)
@@ -165,6 +182,7 @@ export const retroPublicNoteSchema = z
     authorName: participantNameSchema,
     column: retroColumnSchema,
     text: retroTextSchema,
+    gif: retroGifSchema.optional(),
     stackId: retroIdSchema.nullable().default(null),
     comments: retroCommentsSchema,
     voteCount: voteCountSchema,
@@ -230,6 +248,7 @@ export const retroInternalNoteSchema = z
     authorName: participantNameSchema,
     column: retroColumnSchema,
     text: retroTextSchema,
+    gif: retroGifSchema.optional(),
     stackId: retroIdSchema.nullable().default(null),
     comments: retroCommentsSchema,
     voterIds: voterIdsSchema,
@@ -297,6 +316,7 @@ export const retroCommandSchema = z.discriminatedUnion("type", [
       type: z.literal("add-note"),
       column: retroColumnSchema,
       text: retroTextSchema,
+      gif: retroGifSchema.optional(),
     })
     .strict(),
   z
@@ -304,6 +324,7 @@ export const retroCommandSchema = z.discriminatedUnion("type", [
       type: z.literal("edit-note"),
       id: retroIdSchema,
       text: retroTextSchema,
+      gif: retroGifSchema.nullable().optional(),
     })
     .strict(),
   z.object({ type: z.literal("delete-note"), id: retroIdSchema }).strict(),

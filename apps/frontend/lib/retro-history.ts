@@ -158,6 +158,9 @@ function projectPublicRoom(value: unknown): unknown {
                   ),
                 }
               : {}),
+            ...(projected.gif !== undefined && {
+              gif: pick(projected.gif, ["url", "alt"]),
+            }),
           };
         })
       : source.notes,

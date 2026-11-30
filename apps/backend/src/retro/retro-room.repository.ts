@@ -5,6 +5,7 @@ import type {
   RetroAction,
   RetroColumn,
   RetroComment,
+  RetroGif,
   RetroPhase,
 } from 'shared/retrospective';
 import type { StoredRoomAccess } from '../collaboration/room-access.service.js';
@@ -35,6 +36,7 @@ export interface StoredRetroNote {
   authorName: string;
   column: RetroColumn;
   text: string;
+  gif?: RetroGif;
   stackId: string | null;
   voterIds: string[];
   comments?: RetroComment[];

@@ -1,6 +1,7 @@
 import {
   actionOwnerLabel,
   retroPublicRoomSchema,
+  type RetroNote,
   type RetroRoom,
   type RetroAction,
 } from "shared/retrospective";
@@ -44,7 +45,7 @@ function rankedLines(room: RetroRoom, markdown: boolean): string[] {
       "",
       `${markdown ? "### " : ""}${target.note.stackId ? fragment("group", target.note.stackId) : ""}${priorityLabel(target)} · ${target.voteCount ?? 0} votes${grouped}`,
       ...target.notes.flatMap((note) => [
-        `- ${fragment("note", note.id)}${escape(note.text)} — ${escape(note.authorName)}`,
+        `- ${fragment("note", note.id)}${noteText(note, escape)} — ${escape(note.authorName)}`,
         ...(note.comments ?? []).map(
           (comment) =>
             `  - ${fragment("comment", comment.id)}Comment by ${escape(comment.authorName)}${comment.edited ? " (edited)" : ""}: ${escape(comment.text)}`
@@ -53,6 +54,11 @@ function rankedLines(room: RetroRoom, markdown: boolean): string[] {
     );
   }
   return lines;
+}
+
+function noteText(note: RetroNote, escape: (value: string) => string) {
+  const attachment = note.gif ? ` (GIF: ${escape(note.gif.alt)})` : "";
+  return escape(note.text) + attachment;
 }
 
 const columns = [
@@ -85,7 +91,7 @@ function laneLines(room: RetroRoom, markdown: boolean): string[] {
       ...(notes.length > 1 ? [`- Group of ${notes.length} notes`] : []),
       ...notes.map(
         (note) =>
-          `${notes.length > 1 ? "  " : ""}- ${escape(note.text)} — ${escape(note.authorName)}`
+          `${notes.length > 1 ? "  " : ""}- ${noteText(note, escape)} — ${escape(note.authorName)}`
       ),
     ]),
   ]);

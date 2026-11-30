@@ -12,6 +12,7 @@ import { retroSourceAnchor } from "../../../lib/retro-action-source";
 import { LinkedActionEditor } from "./linked-action-editor";
 import { NoteComments } from "./note-comments";
 import { ItemActions } from "./item-actions";
+import { NoteGif, NoteGifEditor, useNoteGifDraft } from "./note-gif";
 
 export const columns: {
   id: RetroColumn;
@@ -220,14 +221,23 @@ function AddNote({
   onDraftChange?: (column: RetroColumn, hasDraft: boolean) => void;
 }) {
   const [text, setText] = useState("");
+  const gifDraft = useNoteGifDraft();
   return (
     <form
       className="space-y-2 pt-2"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!text.trim() || disabled) return;
-        if (await send({ type: "add-note", column, text: text.trim() })) {
+        if (!text.trim() || disabled || !gifDraft.canSave) return;
+        if (
+          await send({
+            type: "add-note",
+            column,
+            text: text.trim(),
+            ...(gifDraft.gif && { gif: gifDraft.gif }),
+          })
+        ) {
           setText("");
+          gifDraft.reset();
           onDraftChange?.(column, false);
         }
       }}
@@ -240,17 +250,27 @@ function AddNote({
         value={text}
         onChange={(event) => {
           setText(event.target.value);
-          onDraftChange?.(column, event.target.value.length > 0);
+          onDraftChange?.(
+            column,
+            event.target.value.length > 0 || gifDraft.hasFields
+          );
         }}
         placeholder="One thought per note…"
         required
         disabled={disabled}
       />
+      <NoteGifEditor
+        draft={gifDraft}
+        disabled={disabled}
+        onDraftChange={(hasGifDraft) =>
+          onDraftChange?.(column, !!text || hasGifDraft)
+        }
+      />
       <Button
         type="submit"
         variant="secondary"
         className="w-full"
-        disabled={disabled || !text.trim()}
+        disabled={disabled || !text.trim() || !gifDraft.canSave}
       >
         Add to {columns.find((item) => item.id === column)?.title.toLowerCase()}
       </Button>
@@ -320,6 +340,7 @@ function VotingTargetCard({
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
               {note.text}
             </p>
+            {note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
             <Button
               size="sm"
               variant={note.votedBySelf ? "default" : "outline"}
@@ -417,6 +438,7 @@ function DiscussionTargetCard({
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
               {note.text}
             </p>
+            {note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
             <DiscussionNoteTools
               note={note}
               room={room}
@@ -457,6 +479,7 @@ function NoteCard({
 }: BoardProps & { note: RetroNote; remaining: number; showColumn?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note.text);
+  const gifDraft = useNoteGifDraft();
   const own = note.authorId === selfId;
   const moderator = room.members.some(
     (member) => member.id === selfId && member.moderator
@@ -496,6 +519,7 @@ function NoteCard({
               canEdit
                 ? () => {
                     setText(note.text);
+                    gifDraft.reset(note.gif);
                     setEditing(true);
                   }
                 : undefined
@@ -509,9 +533,14 @@ function NoteCard({
           className="space-y-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            if (disabled || !text.trim()) return;
+            if (disabled || !text.trim() || !gifDraft.canSave) return;
             if (
-              await send({ type: "edit-note", id: note.id, text: text.trim() })
+              await send({
+                type: "edit-note",
+                id: note.id,
+                text: text.trim(),
+                gif: gifDraft.gif ?? null,
+              })
             )
               setEditing(false);
           }}
@@ -527,8 +556,13 @@ function NoteCard({
             disabled={disabled}
             ref={focusEditor}
           />
+          <NoteGifEditor draft={gifDraft} disabled={disabled} />
           <div className="flex gap-2">
-            <Button size="sm" type="submit" disabled={disabled || !text.trim()}>
+            <Button
+              size="sm"
+              type="submit"
+              disabled={disabled || !text.trim() || !gifDraft.canSave}
+            >
               Save
             </Button>
             <Button
@@ -546,6 +580,7 @@ function NoteCard({
           {note.text}
         </p>
       )}
+      {!editing && note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
       {room.phase === "vote" ? (
         <Button
           size="sm"
