@@ -12,12 +12,25 @@ test("keeps writing and voting blind until discussion starts", async ({
   await retro.createRoom("Blind phases");
   const owner = retro.owner;
   const guest = await retro.joinParticipant("Bobby");
+  await expect(
+    guest.page.getByText("0 notes submitted across the room")
+  ).toBeVisible();
   await seedRetroNotes(owner.page, [
     { column: "went-well", text: "Private owner note" },
   ]);
+  await expect(
+    guest.page.getByText("1 note submitted across the room")
+  ).toBeVisible();
   await seedRetroNotes(guest.page, [
     { column: "improve", text: "Private guest note" },
   ]);
+  await expect(
+    owner.page.getByText("2 notes submitted across the room")
+  ).toBeVisible();
+  await guest.page.getByRole("button", { name: "Mark writing done" }).click();
+  await expect(
+    owner.page.getByText("1 of 2 active participants ready")
+  ).toBeVisible();
   await expect(
     owner.page.getByText("Private guest note", { exact: true })
   ).toHaveCount(0);
@@ -34,6 +47,9 @@ test("keeps writing and voting blind until discussion starts", async ({
     })
     .click();
 
+  await expect(
+    owner.page.getByText("0 of 2 active participants ready · 1 of 2 voted")
+  ).toBeVisible();
   await expect(owner.page.getByText("1 vote", { exact: true })).toHaveCount(0);
   await expect(
     guest.page.getByRole("button", {

@@ -172,6 +172,21 @@ export class PokerGateway
     );
   }
 
+  @SubscribeMessage('phase-timer')
+  onPhaseTimer(
+    @ConnectedSocket() client: Client,
+    @MessageBody() data: unknown,
+  ) {
+    return this.withCommand(
+      planningCommandSchemas['phase-timer'],
+      data,
+      (command) =>
+        this.transport.dispatch(
+          this.application.setPhaseTimer(this.connectionId(client), command),
+        ),
+    );
+  }
+
   @SubscribeMessage('claim-moderator')
   onClaimModerator(
     @ConnectedSocket() client: Client,

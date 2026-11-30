@@ -1,4 +1,5 @@
 import type { CollaborationParticipant } from '../collaboration/participant.service.js';
+import type { PhaseTimer } from '../collaboration/phase-timer.js';
 import type { RoomAccess } from '../collaboration/room-access.service.js';
 
 export type User = CollaborationParticipant & {
@@ -28,6 +29,7 @@ export interface Room {
   cardSet: string[];
   results: Record<string, number>;
   access: RoomAccess;
+  phaseTimer?: PhaseTimer | null;
 }
 
 export type RoomError = {

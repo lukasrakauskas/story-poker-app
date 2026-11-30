@@ -9,21 +9,32 @@ import {
   CardDescription,
   CardContent,
 } from "ui/components/card";
+import { PhaseTimerControl } from "../../../components/phase-timer";
 import { usePlanning } from "../../../lib/planning-context";
 import { cn } from "ui/utils";
 import { Results } from "./results";
 import { votingBadgeColors } from "./voting-badge-colors";
 
 export function Cards() {
-  const { vote, castVote, removeVote, results, planningState, cardSet } =
-    usePlanning();
+  const {
+    vote,
+    castVote,
+    removeVote,
+    results,
+    planningState,
+    cardSet,
+    currentUser,
+    phaseTimer,
+    changePhaseTimer,
+    state,
+  } = usePlanning();
   const revealed = planningState === "results";
 
   return (
     <Card className="min-h-0 min-w-0 gap-0 overflow-hidden py-0">
       <CardHeader className="shrink-0 gap-3 border-b p-4 sm:p-6">
-        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="mr-auto flex basis-full items-center gap-2 text-xl font-semibold tracking-tight sm:basis-auto">
             <Layers
               className="size-5 text-muted-foreground"
               aria-hidden="true"
@@ -38,6 +49,13 @@ export function Cards() {
           >
             {revealed ? "Revealed" : "Private voting"}
           </Badge>
+          <PhaseTimerControl
+            timer={phaseTimer}
+            moderator={currentUser?.role === "mod"}
+            disabled={state !== "joined"}
+            send={changePhaseTimer}
+            compact
+          />
         </div>
         <CardDescription>
           {revealed
@@ -47,8 +65,8 @@ export function Cards() {
       </CardHeader>
       <CardContent
         className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto",
-          revealed ? "p-0" : "p-4 sm:p-6"
+          "flex min-h-0 flex-1 flex-col",
+          revealed ? "overflow-y-auto p-0" : "p-4 sm:p-6"
         )}
       >
         {revealed ? (

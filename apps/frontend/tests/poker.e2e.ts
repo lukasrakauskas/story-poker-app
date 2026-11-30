@@ -175,13 +175,13 @@ test("room controls persist and protect a planning session", async ({
   await page.getByLabel("Room password (optional)").fill("secret");
   await page.getByRole("button", { name: "Create room", exact: true }).click();
 
-  await expect(
-    page.getByRole("heading", { name: "Scan to join" })
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss room QR code" }).click();
-  await expect(page.getByRole("heading", { name: "Scan to join" })).toHaveCount(
-    0
-  );
+  const showQrCode = page.getByRole("button", { name: "Show room QR code" });
+  await showQrCode.click();
+  const qrDialog = page.getByRole("dialog", { name: "Scan to join" });
+  await expect(qrDialog.getByRole("img")).toBeVisible();
+  await qrDialog.getByRole("button", { name: "Close" }).click();
+  await expect(qrDialog).toHaveCount(0);
+  await expect(showQrCode).toBeFocused();
 
   await page.getByRole("button", { name: "Estimate 3" }).click();
   await expect(page.getByText("1 of 1 voted", { exact: true })).toBeVisible();
@@ -227,7 +227,7 @@ test("room controls persist and protect a planning session", async ({
     await guest.getByRole("button", { name: "Join room", exact: true }).click();
     await expect(page.getByText("2 online", { exact: true })).toBeVisible();
     await expect(
-      guest.getByRole("heading", { name: "Scan to join" })
+      guest.getByRole("button", { name: "Show room QR code" })
     ).toHaveCount(0);
 
     await page.getByRole("button", { name: "Manage Bobby" }).click();
@@ -236,7 +236,7 @@ test("room controls persist and protect a planning session", async ({
       guest.getByRole("button", { name: "Reveal results", exact: true })
     ).toBeVisible();
     await expect(
-      guest.getByRole("heading", { name: "Scan to join" })
+      guest.getByRole("button", { name: "Show room QR code" })
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Estimate 3" }).click();
@@ -279,7 +279,7 @@ test("a participant can claim moderator when all moderators are offline", async 
   await page.getByLabel("Name", { exact: true }).fill("Alice");
   await page.getByRole("button", { name: "Create room", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Scan to join" })
+    page.getByRole("button", { name: "Show room QR code" })
   ).toBeVisible();
 
   const roomUrl = page.url();

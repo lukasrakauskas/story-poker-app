@@ -15,6 +15,7 @@ import { PhaseAdvanceDialog } from "./phase-advance-dialog";
 import { RetroExport } from "./retro-export";
 import { RetroStatus } from "./retro-status";
 import { RetroHistoryChoice } from "./retro-history-choice";
+import { PhaseTimerControl } from "../../../components/phase-timer";
 
 const phases: {
   id: RetroPhase;
@@ -112,6 +113,7 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
     ? (room?.members ?? []).filter((member) => member.connected)
     : [];
   const readyMembers = activeMembers.filter((member) => member.ready);
+  const votedMembers = activeMembers.filter((member) => member.voted);
   const notReadyNames = activeMembers
     .filter((member) => !member.ready)
     .map((member) => member.name);
@@ -220,6 +222,14 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
                 <p className="text-sm text-muted-foreground">
                   {current?.description}
                 </p>
+                {room.phase === "write" &&
+                  room.submittedNoteCount !== undefined && (
+                    <output className="block text-sm font-medium">
+                      {room.submittedNoteCount}{" "}
+                      {room.submittedNoteCount === 1 ? "note" : "notes"}{" "}
+                      submitted across the room
+                    </output>
+                  )}
                 {room.phase === "vote" && (
                   <output className="block text-sm font-medium">
                     {remaining} of 3 votes remaining
@@ -254,11 +264,21 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
                       )}
                   </div>
                 )}
-                {readinessPhase && moderator && (
+                {readinessPhase && (
                   <output className="block text-sm font-medium">
                     {readyMembers.length} of {activeMembers.length} active
                     participants ready
+                    {room.phase === "vote" &&
+                      ` · ${votedMembers.length} of ${activeMembers.length} voted`}
                   </output>
+                )}
+                {room.phase !== "closed" && (
+                  <PhaseTimerControl
+                    timer={room.phaseTimer}
+                    moderator={moderator}
+                    disabled={disabled}
+                    send={(timer) => void send({ type: "phase-timer", timer })}
+                  />
                 )}
                 {!moderator && room.phase !== "closed" && (
                   <p className="text-xs text-muted-foreground">
@@ -351,7 +371,11 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
             </div>
             <aside
               aria-label="Room information and actions"
-              className="order-3 space-y-4 xl:col-start-2 xl:row-start-2"
+              className={`order-3 space-y-4 xl:col-start-2 xl:row-start-2 ${
+                room.phase !== "discuss" && room.phase !== "closed"
+                  ? "[@media(min-width:80rem)_and_(min-height:48rem)]:sticky xl:top-6"
+                  : ""
+              }`}
             >
               {((room.phase === "discuss" && !compactDiscussion) ||
                 room.phase === "closed") && (

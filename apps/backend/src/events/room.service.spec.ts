@@ -31,6 +31,41 @@ beforeEach(() => {
 afterEach(() => rooms.onModuleDestroy());
 
 describe('RoomService', () => {
+  it('synchronizes Poker phase timers on joins and clears them on phase changes', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      const { room, user } = success(rooms.create('owner', 'Alice'));
+      const { user: guest } = success(rooms.join(room.code, 'guest', 'Bobby'));
+      const start = { action: 'start', seconds: 30 } as const;
+      expect(rooms.setPhaseTimer(room.code, guest.id, start)).toMatchObject({
+        error: { event: 'user-not-mod' },
+      });
+      expect(
+        success(rooms.setPhaseTimer(room.code, user.id, start)).timer,
+      ).toEqual({
+        running: true,
+        remainingMs: 30000,
+      });
+      now.mockReturnValue(11000);
+      expect(rooms.toJoinedRoom(room, guest).phaseTimer).toEqual({
+        running: true,
+        remainingMs: 20000,
+      });
+      success(rooms.revealResults(room.code, user.id));
+      expect(rooms.toJoinedRoom(room, guest).phaseTimer).toBeUndefined();
+      success(rooms.setPhaseTimer(room.code, user.id, start));
+      expect(
+        success(rooms.setPhaseTimer(room.code, user.id, { action: 'clear' }))
+          .timer,
+      ).toBeNull();
+      success(rooms.setPhaseTimer(room.code, user.id, start));
+      success(rooms.startVoting(room.code, user.id));
+      expect(rooms.toJoinedRoom(room, guest).phaseTimer).toBeUndefined();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('does not share mutable card sets between rooms or with callers', () => {
     const first = success(rooms.create('one', 'Alice'));
     const second = success(rooms.create('two', 'Bobby', []));

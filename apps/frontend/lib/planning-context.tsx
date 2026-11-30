@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { PhaseTimerCommand, PhaseTimerView } from "shared/phase-timer";
 import { User, useAppEvents } from "../hooks/use-app-events";
 import { useToast } from "ui/hooks/use-toast";
 import { MurmurHash3, SimpleFastCounter32 } from "./random";
@@ -38,6 +39,8 @@ interface PlanningData {
   currentUser: User | null;
   vote: string | null;
   planningState?: "voting" | "results";
+  phaseTimer: PhaseTimerView | null;
+  changePhaseTimer: (command: PhaseTimerCommand) => void;
   results: Record<string, number>;
   cardSet: string[];
   roomCode: string;
@@ -64,6 +67,8 @@ interface PlanningData {
 
 export const PlanningContext = createContext<PlanningData>({
   state: "connecting",
+  phaseTimer: null,
+  changePhaseTimer: () => {},
   users: [],
   currentUser: null,
   vote: null,
@@ -98,6 +103,7 @@ export function PlanningProvider({
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [vote, setVote] = useState<string | null>(null);
   const [planningState, setPlanningState] = useState<"voting" | "results">();
+  const [phaseTimer, setPhaseTimer] = useState<PhaseTimerView | null>(null);
   const [results, setResults] = useState<Record<string, number>>({});
   const [roomCode, setRoomCode] = useState("");
   const [roomAvailability, setRoomAvailability] =
@@ -170,6 +176,10 @@ export function PlanningProvider({
     if (planningState === "results") app.send("start-voting");
   };
 
+  const changePhaseTimer = (command: PhaseTimerCommand) => {
+    if (canMutate) app.send("phase-timer", command);
+  };
+
   const claimModerator = () => {
     if (canMutate) app.send("claim-moderator");
   };
@@ -202,6 +212,7 @@ export function PlanningProvider({
       setCurrentUser(null);
       setVote(null);
       setPlanningState(undefined);
+      setPhaseTimer(null);
       setResults({});
       setCardSet([]);
       setRequiresPassword(false);
@@ -279,6 +290,7 @@ export function PlanningProvider({
     const unsubRoomJoined = app.on("room-joined", (data) => {
       setState("joined");
       setPlanningState(data.state);
+      setPhaseTimer(data.phaseTimer ?? null);
       setUsers(data.users.map((user) => makeUserWithAvatar(user, avatars)));
       setRoomCode(data.code);
       currentUserId.current = data.user.id;
@@ -324,8 +336,11 @@ export function PlanningProvider({
       );
     });
 
+    const unsubPhaseTimer = app.on("phase-timer", setPhaseTimer);
+
     const unsubVotingStarted = app.on("voting-started", () => {
       setPlanningState("voting");
+      setPhaseTimer(null);
       setResults({});
       setVote(null);
       setCurrentUser((user) =>
@@ -338,6 +353,7 @@ export function PlanningProvider({
 
     const unsubResultsRevealed = app.on("results-revealed", (data) => {
       setPlanningState("results");
+      setPhaseTimer(null);
       setResults(data.results);
       setUsers(data.users.map((user) => makeUserWithAvatar(user, avatars)));
       const ownResult = data.users.find(
@@ -504,6 +520,7 @@ export function PlanningProvider({
       unsubUserUpdated();
       unsubUserRemoved();
       unsubVotingStarted();
+      unsubPhaseTimer();
       unsubResultsRevealed();
       unsubConnected();
       unsubDisconnected();
@@ -546,6 +563,8 @@ export function PlanningProvider({
         currentUser,
         vote,
         planningState,
+        phaseTimer,
+        changePhaseTimer,
         results,
         cardSet,
         roomCode,
