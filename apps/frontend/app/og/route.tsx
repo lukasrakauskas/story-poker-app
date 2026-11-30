@@ -31,6 +31,7 @@ export async function GET(request: Request) {
           </span>
           <span style={{ fontSize: 28 }}>Scan to join</span>
         </div>
+        {/* eslint-disable-next-line next/no-img-element -- ImageResponse rasterizes the inline QR. */}
         <img src={qr} width={400} height={400} alt="Room invitation QR code" />
       </div>,
       { width: 1200, height: 630 }
