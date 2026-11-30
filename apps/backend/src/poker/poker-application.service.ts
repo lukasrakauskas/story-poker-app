@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { PhaseTimerCommand } from 'shared/phase-timer';
 import { ConnectionRegistryService } from '../collaboration/connection-registry.service.js';
 import type { Room, User } from '../events/events.types.js';
 import { RoomService } from '../events/room.service.js';
@@ -211,6 +212,23 @@ export class PokerApplicationService implements OnModuleDestroy {
       this.roomMessages(started.room, {
         event: 'voting-started',
         data: null,
+      }),
+    );
+  }
+
+  setPhaseTimer(connectionId: string, command: PhaseTimerCommand) {
+    const session = this.session(connectionId);
+    const updated = this.rooms.setPhaseTimer(
+      session?.roomCode ?? '',
+      session?.participantId ?? connectionId,
+      command,
+    );
+    if ('error' in updated) return result(updated.error);
+    return result(
+      undefined,
+      this.roomMessages(updated.room, {
+        event: 'phase-timer',
+        data: updated.timer,
       }),
     );
   }

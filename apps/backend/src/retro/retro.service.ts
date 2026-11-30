@@ -11,6 +11,10 @@ import {
   type RetroRoom,
 } from 'shared/retrospective';
 import {
+  updatePhaseTimer,
+  viewPhaseTimer,
+} from '../collaboration/phase-timer.js';
+import {
   createStoredRoomAccess,
   validateRoomPassword,
   verifyStoredRoomAccess,
@@ -537,7 +541,11 @@ export class RetroService {
   ): Promise<RetroRoom> {
     const room = await this.room(session.code, context);
     const member = this.authorizeInRoom(room, session);
-    return this.projectRoom(room, member.id);
+    const phaseTimer = viewPhaseTimer(room.phaseTimer, Date.now());
+    return {
+      ...this.projectRoom(room, member.id),
+      ...(phaseTimer ? { phaseTimer } : {}),
+    };
   }
 
   /** Read a committed room once; authorize each recipient against that same version. */
@@ -559,9 +567,10 @@ export class RetroService {
         this.projections.delete(this.projections.keys().next().value!);
       this.projections.set(code, cached);
     }
+    const phaseTimer = viewPhaseTimer(stored.phaseTimer, Date.now());
     return {
       version: stored.version,
-      room: cached.room,
+      room: phaseTimer ? { ...cached.room, phaseTimer } : cached.room,
       recipient: (session: RetroSession) => {
         const member = this.authorizeInRoom(stored, session);
         return retroRecipientEnvelopeSchema.parse({
@@ -594,6 +603,10 @@ export class RetroService {
       room.phase === 'write'
         ? room.notes.filter((note) => note.authorId === memberId)
         : room.notes;
+    const voterIds =
+      room.phase === 'vote'
+        ? new Set(room.notes.flatMap((note) => note.voterIds))
+        : null;
     // Keep the public shape explicit. Internal access verifiers, participant
     // token digests, connection ownership, readiness storage, and voter
     // identities must never be spread into a network snapshot.
@@ -605,6 +618,9 @@ export class RetroService {
         expiresAt: room.expiresAt,
         closedAt: room.closedAt,
         actions: room.actions,
+        ...(room.phase === 'write'
+          ? { submittedNoteCount: room.notes.length }
+          : {}),
         requiresPassword: room.access?.requiresPassword ?? false,
         members: room.members.map(({ id, name, role, connected }) => ({
           id,
@@ -612,6 +628,7 @@ export class RetroService {
           moderator: role === 'moderator',
           connected,
           ready: readyMemberIds.includes(id),
+          ...(voterIds ? { voted: voterIds.has(id) } : {}),
         })),
         notes: notes.map(({ voterIds, ...note }) => ({
           ...note,
@@ -703,6 +720,7 @@ export class RetroService {
               discuss: 'closed',
             } as const;
             room.phase = next[room.phase];
+            room.phaseTimer = null;
             if (room.phase === 'closed') room.closedAt = Date.now();
             room.readyMemberIds = [];
             return {
@@ -712,6 +730,14 @@ export class RetroService {
               },
             };
           }
+          case 'phase-timer':
+            this.requireModerator(member);
+            room.phaseTimer = updatePhaseTimer(
+              room.phaseTimer,
+              command.timer,
+              Date.now(),
+            );
+            return { result: undefined };
           case 'toggle-ready':
             if (room.phase !== 'write' && room.phase !== 'vote')
               throw new RetroError(

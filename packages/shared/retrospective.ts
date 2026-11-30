@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  phaseTimerCommandSchema,
+  phaseTimerViewSchema,
+} from "shared/phase-timer";
 import { participantNameSchema } from "shared/participant";
 
 /**
@@ -116,6 +120,7 @@ export const retroPublicMemberSchema = z
     moderator: z.boolean(),
     connected: z.boolean(),
     ready: z.boolean(),
+    voted: z.boolean().optional(),
   })
   .strict();
 
@@ -156,7 +161,13 @@ const publicRoomShape = {
 };
 
 /** Secret-free recipient snapshot. This is also the archive/export source. */
-export const retroPublicRoomSchema = z.object(publicRoomShape).strict();
+export const retroPublicRoomSchema = z
+  .object({
+    ...publicRoomShape,
+    submittedNoteCount: z.number().int().min(0).max(RETRO_MAX_NOTES).optional(),
+    phaseTimer: phaseTimerViewSchema.nullable().optional(),
+  })
+  .strict();
 export const retroPublicSnapshotSchema = retroPublicRoomSchema;
 export const retroRoomSchema = retroPublicRoomSchema;
 export const retroSnapshotSchema = retroPublicRoomSchema;
@@ -289,6 +300,9 @@ export const retroCommandSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("claim-moderator") }).strict(),
   z.object({ type: z.literal("advance") }).strict(),
+  z
+    .object({ type: z.literal("phase-timer"), timer: phaseTimerCommandSchema })
+    .strict(),
   z
     .object({
       type: z.literal("add-action"),

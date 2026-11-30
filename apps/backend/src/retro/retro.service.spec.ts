@@ -51,6 +51,109 @@ describe('room lifecycle and privacy', () => {
     expect(JSON.stringify(revealed.room)).not.toContain(owner.token);
     expect(JSON.stringify(revealed.room)).not.toContain('tokenHash');
   });
+  it('publishes only the total of submitted notes during writing', async () => {
+    expect((await service.snapshot(guest)).submittedNoteCount).toBe(0);
+    const id = await add('Private moderator note');
+    await service.mutate(guest, {
+      type: 'add-note',
+      column: 'ideas',
+      text: 'Private participant note',
+    });
+
+    const projection = await service.prepareBroadcast(owner.code);
+    expect(projection.room.submittedNoteCount).toBe(2);
+    expect(projection.room.notes).toEqual([]);
+    expect(projection.recipient(guest).notes.map((note) => note.text)).toEqual([
+      'Private participant note',
+    ]);
+
+    await service.mutate(owner, { type: 'delete-note', id });
+    expect((await service.snapshot(guest)).submittedNoteCount).toBe(1);
+    await service.mutate(owner, { type: 'advance' });
+    expect((await service.snapshot(guest)).submittedNoteCount).toBeUndefined();
+  });
+
+  it('shows who has cast a vote without exposing their blind selections', async () => {
+    const id = await add();
+    await service.mutate(owner, { type: 'advance' });
+    await service.mutate(owner, { type: 'advance' });
+    await service.mutate(guest, { type: 'toggle-vote', id });
+    await service.mutate(guest, { type: 'toggle-ready' });
+
+    const projection = await service.prepareBroadcast(owner.code);
+    expect(
+      projection.room.members.find(({ id }) => id === guest.id),
+    ).toMatchObject({
+      ready: true,
+      voted: true,
+    });
+    expect(projection.room.notes[0]).toMatchObject({
+      voteCount: null,
+      votedBySelf: false,
+    });
+    expect(projection.room.notes[0]).not.toHaveProperty('voterIds');
+    expect(projection.recipient(owner).votedNoteIds).toEqual([]);
+    expect(projection.recipient(guest).votedNoteIds).toEqual([id]);
+
+    await service.mutate(guest, { type: 'toggle-vote', id });
+    const snapshot = await service.snapshot(owner);
+    expect(snapshot.members.find(({ id }) => id === guest.id)).toMatchObject({
+      ready: true,
+      voted: false,
+    });
+  });
+
+  it('limits timer changes to moderators and resamples against server time', async () => {
+    const start = {
+      type: 'phase-timer',
+      timer: { action: 'start', seconds: 10 },
+    } as const;
+    await expect(service.mutate(guest, start)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await service.mutate(owner, start);
+    const first = await service.prepareBroadcast(owner.code);
+    expect(first.room.phaseTimer).toEqual({
+      running: true,
+      remainingMs: 10000,
+    });
+
+    vi.advanceTimersByTime(1500);
+    const fresh = await service.prepareBroadcast(owner.code);
+    expect(fresh.version).toBe(first.version);
+    expect(fresh.room.phaseTimer).toEqual({ running: true, remainingMs: 8500 });
+
+    await service.mutate(owner, {
+      type: 'phase-timer',
+      timer: { action: 'pause' },
+    });
+    vi.advanceTimersByTime(2500);
+    expect((await service.snapshot(guest)).phaseTimer).toEqual({
+      running: false,
+      remainingMs: 8500,
+    });
+    await service.mutate(owner, {
+      type: 'phase-timer',
+      timer: { action: 'resume' },
+    });
+    vi.advanceTimersByTime(8501);
+    expect(await service.snapshot(guest)).toMatchObject({
+      phase: 'write',
+      phaseTimer: { running: false, remainingMs: 0 },
+    });
+
+    await service.mutate(owner, {
+      type: 'phase-timer',
+      timer: { action: 'reset' },
+    });
+    expect((await service.snapshot(guest)).phaseTimer).toEqual({
+      running: false,
+      remainingMs: 10000,
+    });
+    await service.mutate(owner, { type: 'advance' });
+    expect((await service.snapshot(guest)).phaseTimer).toBeUndefined();
+  });
+
   it('inspects unknown, malformed, full, closed and expired links without revealing content', async () => {
     const unavailable = (code: string) => ({
       code,

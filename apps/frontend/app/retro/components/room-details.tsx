@@ -151,7 +151,12 @@ export function RoomDetails({
                 ? `Participants at closure · ${room.members.length}`
                 : `People · ${room.members.filter((member) => member.connected).length} online / ${room.members.length}`}
             </h2>
-            <ul className="space-y-3">
+            <ul
+              aria-label="Retrospective participants"
+              className="space-y-3 rounded-sm focus-visible:outline-2 focus-visible:outline-ring xl:max-h-[min(32dvh,20rem)] xl:overflow-y-auto xl:overscroll-contain"
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the scrollable list.
+              tabIndex={0}
+            >
               {room.members.map((member) => (
                 <li
                   key={member.id}
@@ -174,10 +179,14 @@ export function RoomDetails({
                           : "Offline at closure"
                         : !member.connected
                           ? "Offline"
-                          : (room.phase === "write" || room.phase === "vote") &&
-                              member.ready
-                            ? "Ready"
+                          : room.phase === "write" || room.phase === "vote"
+                            ? member.ready
+                              ? "Ready"
+                              : "Not ready"
                             : "Online"}
+                      {room.phase === "vote" &&
+                        member.connected &&
+                        (member.voted ? " · Voted" : " · No votes cast")}
                     </span>
                     {self?.moderator &&
                       member.id !== self.id &&

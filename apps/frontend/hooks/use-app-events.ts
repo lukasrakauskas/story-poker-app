@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWebsocket } from "./use-websocket";
 import z from "zod";
+import {
+  phaseTimerViewSchema,
+  type PhaseTimerCommand,
+} from "shared/phase-timer";
 import { createEmitter } from "../lib/event-emitter";
 
 const userSchema = z.object({
@@ -54,6 +58,7 @@ const serverEventsSchema = z.discriminatedUnion("event", [
       cardSet: z.array(z.string()),
       results: z.record(z.string(), z.number()),
       requiresPassword: z.boolean(),
+      phaseTimer: phaseTimerViewSchema.nullable().optional(),
     }),
   }),
   ...["user-joined", "user-left", "user-voted", "user-updated"].map((event) =>
@@ -67,6 +72,10 @@ const serverEventsSchema = z.discriminatedUnion("event", [
     data: z.object({ userId: z.string() }),
   }),
   z.object({ event: z.literal("voting-started"), data: z.null() }),
+  z.object({
+    event: z.literal("phase-timer"),
+    data: phaseTimerViewSchema.nullable(),
+  }),
   z.object({
     event: z.literal("results-revealed"),
     data: z.object({
@@ -106,6 +115,7 @@ type ClientEvents = {
   "join-room": { name: string; room: string; password?: string };
   "cast-vote": { vote: string | null };
   "start-voting": undefined;
+  "phase-timer": PhaseTimerCommand;
   "reveal-results": undefined;
   "keep-alive": undefined;
   reconnect: { token: string; room: string };

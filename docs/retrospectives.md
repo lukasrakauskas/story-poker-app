@@ -59,6 +59,25 @@ Each broadcast reads one committed repository room and reuses one validated publ
 - `apps/frontend/lib/retro-history-session.ts`, `retro-history-writer.ts`, `retro-history.ts`: consent, coalescing, retention and storage adapters.
 - `apps/frontend/tests/retro-fixtures.ts`: independent browser room/context/socket ownership. Focused scenarios cover collaboration, acknowledgements, privacy, ownership, responsive UI, identity/reconnect, actions, closure, history and exports.
 
+## Room progress and phase timer
+
+The room-wide count during Write includes every submitted note, including
+your own. Drafts and deleted notes are excluded.
+
+Every connected room member, including the moderator, is eligible for readiness
+during Write and Vote. Readiness is an explicit, advisory signal and can be
+undone. Vote also shows how many members have cast at least one selection and
+which members have voted, without exposing their selections or per-note counts.
+Removing a last vote removes that member from the voted count but leaves their
+explicit readiness unchanged. Offline members are excluded from both counts;
+reconnecting restores their current selections and readiness. Arrange and
+Discuss have no readiness controls. There is no spectator role.
+
+A moderator can time any active phase. Participants receive the synchronized
+remaining time, including on reconnect. Expiry is informational and the timer
+clears on phase advance. Reset restores the original duration, preserving the
+running state when the timer is active. Expired or paused timers reset to paused.
+
 ## Verification
 
 ```sh

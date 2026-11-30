@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phaseTimerCommandSchema } from 'shared/phase-timer';
 import type { RoomError } from './events.types.js';
 
 const identifier = z.string().min(1).max(64);
@@ -28,6 +29,7 @@ export const planningCommandSchemas = {
   'cast-vote': z.object({ vote: z.string().max(20).nullable() }).strict(),
   'reveal-results': noData,
   'start-voting': noData,
+  'phase-timer': phaseTimerCommandSchema,
   'claim-moderator': noData,
   'promote-user': z.object({ userId: identifier }).strict(),
   'kick-user': z.object({ userId: identifier }).strict(),

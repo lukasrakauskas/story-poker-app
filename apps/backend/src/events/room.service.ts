@@ -1,4 +1,9 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import type { PhaseTimerCommand } from 'shared/phase-timer';
+import {
+  updatePhaseTimer,
+  viewPhaseTimer,
+} from '../collaboration/phase-timer.js';
 import { ParticipantService } from '../collaboration/participant.service.js';
 import { RetentionService } from '../collaboration/retention.service.js';
 import { RoomAccessService } from '../collaboration/room-access.service.js';
@@ -205,6 +210,7 @@ export class RoomService implements OnModuleDestroy {
 
     room.results = Object.fromEntries(counts);
     room.state = 'results';
+    room.phaseTimer = null;
     return {
       room,
       results: room.results,
@@ -224,7 +230,17 @@ export class RoomService implements OnModuleDestroy {
     this.resetVotes(membership.room);
     membership.room.results = {};
     membership.room.state = 'voting';
+    membership.room.phaseTimer = null;
     return membership;
+  }
+
+  setPhaseTimer(code: string, id: string, command: PhaseTimerCommand) {
+    const membership = this.findModerator(code, id);
+    if ('error' in membership) return membership;
+    const { room } = membership;
+    const now = Date.now();
+    room.phaseTimer = updatePhaseTimer(room.phaseTimer, command, now);
+    return { room, timer: viewPhaseTimer(room.phaseTimer, now) };
   }
 
   claimModerator(code: string, id: string): RoomResult<Membership> {
@@ -312,6 +328,9 @@ export class RoomService implements OnModuleDestroy {
       cardSet: room.cardSet,
       results: room.results,
       requiresPassword: room.access.requiresPassword,
+      ...(room.phaseTimer
+        ? { phaseTimer: viewPhaseTimer(room.phaseTimer, Date.now()) }
+        : {}),
     };
   }
 

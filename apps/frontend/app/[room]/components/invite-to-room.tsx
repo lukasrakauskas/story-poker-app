@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   UserRoundX,
   Users,
-  X,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Avatar, AvatarFallback, AvatarImage } from "ui/components/avatar";
@@ -24,6 +23,14 @@ import {
   CardDescription,
   CardHeader,
 } from "ui/components/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "ui/components/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,7 +48,6 @@ export function InviteToRoom() {
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
     "idle"
   );
-  const [showQrCode, setShowQrCode] = useState(true);
   const {
     users,
     currentUser,
@@ -82,7 +88,7 @@ export function InviteToRoom() {
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   return (
-    <Card className="min-h-0 min-w-0 gap-0 overflow-y-auto py-0">
+    <Card className="min-h-0 min-w-0 gap-0 py-0 md:sticky md:top-0">
       <CardHeader className="shrink-0 gap-3 border-b p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">
@@ -133,6 +139,37 @@ export function InviteToRoom() {
                 <Copy aria-hidden="true" />
               )}
             </Button>
+            {currentUser?.role === "mod" && (
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label="Show room QR code"
+                  >
+                    <QrCode aria-hidden="true" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Scan to join</DialogTitle>
+                    <DialogDescription>
+                      The room password is not included.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="mx-auto w-fit max-w-full rounded-lg bg-white p-2">
+                    <QRCodeSVG
+                      value={roomLink}
+                      size={256}
+                      className="h-auto max-w-full"
+                      level="M"
+                      title={`Join planning room ${roomCode}`}
+                    />
+                  </div>
+                </DialogContent>
+              </Dialog>
+            )}
           </div>
           <output className="block text-xs text-muted-foreground">
             {copyStatus === "failed"
@@ -185,7 +222,9 @@ export function InviteToRoom() {
         </div>
         <ul
           aria-label="People in the room"
-          className="min-h-0 space-y-3 md:flex-1 md:overflow-y-auto"
+          className="min-h-12 space-y-3 rounded-sm focus-visible:outline-2 focus-visible:outline-ring md:flex-1 md:overflow-y-auto md:overscroll-contain"
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the scrollable list.
+          tabIndex={0}
         >
           {users.map((user) => {
             const isCurrentUser = user.id === currentUser?.id;
@@ -328,41 +367,6 @@ export function InviteToRoom() {
                 ? "The moderator will start the next round."
                 : "The moderator will reveal results when the team is ready."}
             </p>
-          )}
-          {currentUser?.role === "mod" && showQrCode && (
-            <section aria-labelledby="room-qr-title" className="border-t pt-4">
-              <div className="mb-3 flex items-start justify-between gap-2">
-                <div>
-                  <h3
-                    id="room-qr-title"
-                    className="flex items-center gap-2 text-sm font-medium"
-                  >
-                    <QrCode aria-hidden="true" className="size-4" /> Scan to
-                    join
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    The room password is not included.
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 shrink-0"
-                  aria-label="Dismiss room QR code"
-                  onClick={() => setShowQrCode(false)}
-                >
-                  <X aria-hidden="true" />
-                </Button>
-              </div>
-              <div className="mx-auto w-fit rounded-lg bg-white p-2">
-                <QRCodeSVG
-                  value={roomLink}
-                  size={256}
-                  level="M"
-                  title={`Join planning room ${roomCode}`}
-                />
-              </div>
-            </section>
           )}
         </div>
       </CardContent>

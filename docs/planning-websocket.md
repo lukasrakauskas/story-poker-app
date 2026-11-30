@@ -31,6 +31,7 @@ services. The client can correct the payload and continue on the same connection
 | `cast-vote`         | `vote`: `null` or at most 20 characters                                                                                                        |
 | `reveal-results`    | omitted                                                                                                                                        |
 | `start-voting`      | omitted                                                                                                                                        |
+| `phase-timer`       | `action`: `start`, `pause`, `resume`, `reset`, or `clear`. Starting also requires integer `seconds` between 1 and 3,600.                       |
 | `claim-moderator`   | omitted                                                                                                                                        |
 | `promote-user`      | `userId`: 1–64 characters                                                                                                                      |
 | `kick-user`         | `userId`: 1–64 characters                                                                                                                      |
@@ -46,6 +47,18 @@ retention scheduling come from the domain-neutral `CollaborationModule` also use
 by retrospectives. Poker supplies its own five-minute offline-participant and
 15-minute empty-room retention policies; votes, card sets, avatars, passwords,
 and wire response names remain Poker-specific.
+
+During blind voting, connected room members are eligible, including moderators.
+A selected estimate counts toward progress until removed. Offline members are
+excluded and a reconnect restores their previous vote before reveal. Joining
+opens a voting seat in this room; there is no spectator role. Estimate values
+remain private until results are revealed.
+
+A moderator can time voting or results discussion. The server retains the
+timer for the current phase and sends an updated time sample when a participant
+joins or reconnects. Expiry leaves the phase open. Revealing results or starting
+the next round clears the timer. Reset restores the configured duration and
+keeps a running timer running. A paused or expired timer resets to paused.
 
 ## Application and transport boundary
 

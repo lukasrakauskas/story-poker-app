@@ -6,6 +6,7 @@ import type {
   RetroColumn,
   RetroPhase,
 } from 'shared/retrospective';
+import type { PhaseTimer } from '../collaboration/phase-timer.js';
 import type { StoredRoomAccess } from '../collaboration/room-access.service.js';
 
 export interface RetroConnectionOwner {
@@ -50,6 +51,7 @@ export interface StoredRetroRoom {
   notes: StoredRetroNote[];
   actions: RetroAction[];
   readyMemberIds: string[];
+  phaseTimer?: PhaseTimer | null;
   /** Monotonically increasing optimistic-concurrency version. */
   version: number;
 }
