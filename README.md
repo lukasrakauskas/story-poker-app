@@ -81,6 +81,12 @@ Use the backend test script, not `bun test`: the backend test suite uses Vitest.
 
 Commit `bun.lock` when dependencies change. CI and deployment builds should install dependencies with `bun install --frozen-lockfile`.
 
+## Changelog
+
+See the [changelog](CHANGELOG.md) for user-facing changes. The app renders the same file at `/changelog`.
+
+Add notable changes under **Unreleased** as you contribute. Group entries under headings such as **Added**, **Changed**, and **Fixed**. Keep routine dependency updates out of the release notes. When you release, move those entries under a new heading with the release version and date, and leave an empty **Unreleased** section for upcoming changes.
+
 ## Project structure
 
 This TypeScript monorepo uses Bun workspaces and Turborepo.
