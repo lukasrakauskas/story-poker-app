@@ -298,11 +298,10 @@ test("requires a choice before storing and saves only the final snapshot in fina
     )
   ).toBe(0);
   const choice = page.getByRole("region", {
-    name: "Choose browser history for this room",
+    name: "Keep a copy in this browser",
     exact: true,
   });
   await expect(choice.getByText(/browser profile/)).toBeVisible();
-  await expect(choice.getByText(/exported Markdown/)).toBeVisible();
   await chooseFinalOnlyHistory(page);
   expect(
     await page.evaluate(

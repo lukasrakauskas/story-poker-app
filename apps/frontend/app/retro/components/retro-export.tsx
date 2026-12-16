@@ -112,8 +112,8 @@ export function RetroExport({
       anchor.click();
       setStatus(
         room.phase === "write"
-          ? "Download requested. It contains only the private notes currently visible to you."
-          : "Download requested. Keep the file somewhere safe; it includes the team’s revealed notes, comments, and names."
+          ? "Download requested. It contains only your own notes."
+          : "Download requested."
       );
     } catch {
       releaseDownload(download.current);
@@ -127,18 +127,18 @@ export function RetroExport({
   }
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="gap-3 py-4">
+      <CardHeader className="px-4">
         <CardTitle>Keep the takeaways</CardTitle>
-        <CardDescription>
-          {room.phase === "write"
-            ? "This browser-local snapshot contains only your private writing. The complete board becomes available when arranging starts."
-            : room.phase === "closed"
-              ? "This final snapshot is saved only in this browser and is not a durable backup. Export a file to keep elsewhere before browser data is cleared or unavailable."
-              : "This browser-local snapshot contains the revealed board but may not be the final outcome. Export it at any time, including while offline."}
-        </CardDescription>
+        {room.phase !== "closed" && (
+          <CardDescription>
+            {room.phase === "write"
+              ? "Contains only your own notes."
+              : "May not be the final outcome."}
+          </CardDescription>
+        )}
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 px-4">
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => void copyMarkdown()}>
             Copy Markdown
