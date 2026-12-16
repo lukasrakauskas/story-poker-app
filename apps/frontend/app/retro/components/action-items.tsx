@@ -18,6 +18,7 @@ import { Textarea } from "ui/components/textarea";
 import { Checkbox } from "ui/components/checkbox";
 import { Badge } from "ui/components/badge";
 import { ActionSourceLink } from "./action-source-link";
+import { submitOnModifierEnter } from "../../../lib/submit-shortcut";
 import { ItemActions } from "./item-actions";
 
 type Props = {
@@ -235,6 +236,7 @@ export function ActionEditor({
         </Label>
         <Textarea
           id={`${id}-text`}
+          onKeyDown={submitOnModifierEnter}
           maxLength={1000}
           className="min-h-16 resize-y"
           value={text}

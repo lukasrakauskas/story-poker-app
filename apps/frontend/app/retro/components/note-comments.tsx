@@ -11,6 +11,7 @@ import { Label } from "ui/components/label";
 import { Textarea } from "ui/components/textarea";
 import type { RetroSession } from "../../../hooks/use-retro-socket";
 import { retroSourceAnchor } from "../../../lib/retro-action-source";
+import { submitOnModifierEnter } from "../../../lib/submit-shortcut";
 import { ItemActions } from "./item-actions";
 
 type DiscussionProps = {
@@ -228,6 +229,7 @@ function CommentEditor({
       </Label>
       <Textarea
         id={id}
+        onKeyDown={submitOnModifierEnter}
         value={text}
         onChange={(event) => setText(event.target.value)}
         ref={focusCommentEditor}

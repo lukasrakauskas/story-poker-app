@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   priorityLabel,
   retroNoteTargets,
@@ -14,6 +14,7 @@ import { Label } from "ui/components/label";
 import { Badge } from "ui/components/badge";
 import { Textarea } from "ui/components/textarea";
 import { retroSourceAnchor } from "../../../lib/retro-action-source";
+import { submitOnModifierEnter } from "../../../lib/submit-shortcut";
 import { LinkedActionEditor } from "./linked-action-editor";
 import { NoteComments } from "./note-comments";
 import { NoteSeparator } from "./note-separator";
@@ -170,6 +171,13 @@ function AddNote({
   onDraftChange?: (column: RetroColumn, hasDraft: boolean) => void;
 }) {
   const [text, setText] = useState("");
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (disabled || !refocus.current) return;
+    refocus.current = false;
+    textarea.current?.focus();
+  });
   const gifDraft = useNoteGifDraft();
   return (
     <form
@@ -185,6 +193,7 @@ function AddNote({
             ...(gifDraft.gif && { gif: gifDraft.gif }),
           })
         ) {
+          refocus.current = true;
           setText("");
           gifDraft.reset();
           onDraftChange?.(column, false);
@@ -196,6 +205,8 @@ function AddNote({
       </Label>
       <Textarea
         id={`new-${column}`}
+        ref={textarea}
+        onKeyDown={submitOnModifierEnter}
         maxLength={1000}
         className="min-h-16 resize-y bg-background"
         value={text}
@@ -206,7 +217,7 @@ function AddNote({
             event.target.value.length > 0 || gifDraft.hasFields
           );
         }}
-        placeholder="One thought per note…"
+        placeholder="One thought per note… (⌘/Ctrl + Enter to add)"
         required
         disabled={disabled}
       />
@@ -415,6 +426,7 @@ function NoteCard({
           <Label htmlFor={`edit-${note.id}`}>Edit your note</Label>
           <Textarea
             id={`edit-${note.id}`}
+            onKeyDown={submitOnModifierEnter}
             maxLength={1000}
             className="min-h-24 resize-y"
             value={text}

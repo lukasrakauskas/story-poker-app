@@ -7,6 +7,7 @@ Notable changes to Story Poker are recorded here. The dates for untagged milesto
 ### Added
 
 - Retrospective groups have one vote and one comment thread for the whole group.
+- Press Cmd+Enter or Ctrl+Enter to submit a retrospective note, comment, or action item.
 
 ### Changed
 
