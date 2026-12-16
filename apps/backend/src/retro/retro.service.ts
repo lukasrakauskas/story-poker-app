@@ -804,6 +804,10 @@ export class RetroService {
                   'Notes cannot be moderated in this phase.',
                 );
             }
+            const successor = this.noteTarget(room, note.id).find(
+              (candidate) => candidate.id !== note.id,
+            );
+            if (successor) this.transferDiscussion(room, note, successor);
             room.notes = room.notes.filter(
               (candidate) => candidate.id !== note.id,
             );
@@ -889,11 +893,10 @@ export class RetroService {
           }
           case 'toggle-vote': {
             this.requirePhase(room, 'vote');
-            const target = this.note(room, command.id);
-            if (target.voterIds.includes(member.id)) {
-              target.voterIds = target.voterIds.filter(
-                (id) => id !== member.id,
-              );
+            const target = this.noteTarget(room, command.id);
+            if (target.some((note) => note.voterIds.includes(member.id))) {
+              for (const note of target)
+                note.voterIds = note.voterIds.filter((id) => id !== member.id);
             } else {
               const used = room.notes.filter((candidate) =>
                 candidate.voterIds.includes(member.id),
@@ -903,7 +906,7 @@ export class RetroService {
                   'vote-limit',
                   'You have used all three votes. Remove a vote to move it.',
                 );
-              target.voterIds.push(member.id);
+              target[0].voterIds.push(member.id);
             }
             return { result: undefined };
           }
@@ -971,7 +974,7 @@ export class RetroService {
           }
           case 'add-comment': {
             this.requirePhase(room, 'discuss');
-            const note = this.note(room, command.noteId);
+            const [note] = this.noteTarget(room, command.noteId);
             const total = room.notes.reduce(
               (sum, item) => sum + (item.comments?.length ?? 0),
               0,
@@ -1273,6 +1276,29 @@ export class RetroService {
     for (const note of room.notes)
       if (note.stackId && (counts.get(note.stackId) ?? 0) < 2)
         note.stackId = null;
+  }
+
+  private noteTarget(room: StoredRetroRoom, id: string): StoredRetroNote[] {
+    const note = this.note(room, id);
+    return note.stackId
+      ? room.notes.filter((candidate) => candidate.stackId === note.stackId)
+      : [note];
+  }
+
+  private transferDiscussion(
+    room: StoredRetroRoom,
+    from: StoredRetroNote,
+    to: StoredRetroNote,
+  ) {
+    to.voterIds = [...new Set([...to.voterIds, ...from.voterIds])];
+    if (!from.comments?.length) return;
+    to.comments = [...from.comments, ...(to.comments ?? [])].slice(
+      0,
+      RETRO_MAX_NOTE_COMMENTS,
+    );
+    for (const { source } of room.actions)
+      if (source?.kind === 'comment' && source.noteId === from.id)
+        source.noteId = to.id;
   }
 
   private note(room: StoredRetroRoom, id: string) {

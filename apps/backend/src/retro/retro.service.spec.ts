@@ -1061,6 +1061,64 @@ describe('retrospective workflow', () => {
     expect((await service.snapshot(resumed)).actions).toEqual(snapshot.actions);
   });
 
+  it('gives a group one vote and one comment thread that survive deletion of a message', async () => {
+    const first = await add('First note');
+    const second = await add('Second note');
+    const third = await add('Third note');
+    await service.mutate(owner, { type: 'advance' });
+    for (const id of [second, third])
+      await service.mutate(owner, {
+        type: 'move-note',
+        id,
+        column: 'went-well',
+        beforeId: null,
+        stackWithId: first,
+        moveStack: false,
+      });
+    await service.mutate(owner, { type: 'advance' });
+
+    await service.mutate(guest, { type: 'toggle-vote', id: second });
+    expect(
+      (await service.snapshot(guest)).notes.map((note) => note.votedBySelf),
+    ).toEqual([true, false, false]);
+    await service.mutate(guest, { type: 'toggle-vote', id: third });
+    expect(
+      (await service.snapshot(guest)).notes.some((note) => note.votedBySelf),
+    ).toBe(false);
+    await service.mutate(guest, { type: 'toggle-vote', id: third });
+    await service.mutate(owner, { type: 'toggle-vote', id: first });
+    await service.mutate(owner, { type: 'advance' });
+
+    await service.mutate(guest, {
+      type: 'add-comment',
+      noteId: third,
+      text: 'One thread',
+    });
+    const [representative] = (await service.snapshot(owner)).notes;
+    expect(representative).toMatchObject({
+      id: first,
+      voteCount: 2,
+      comments: [{ text: 'One thread' }],
+    });
+    const commentId = representative.comments![0].id;
+    await service.mutate(owner, {
+      type: 'promote-comment',
+      noteId: first,
+      id: commentId,
+    });
+
+    await service.mutate(owner, { type: 'delete-note', id: first });
+    const remaining = await service.snapshot(owner);
+    expect(remaining.notes).toMatchObject([
+      { id: second, voteCount: 2, comments: [{ id: commentId }] },
+      { id: third, voteCount: 0 },
+    ]);
+    expect(remaining.actions[0].source).toMatchObject({
+      id: commentId,
+      noteId: second,
+    });
+  });
+
   it('enforces comment permissions and preserves promoted actions across source edits and moderation', async () => {
     const noteId = await add();
     const post = {
