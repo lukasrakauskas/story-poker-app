@@ -2,15 +2,7 @@
 
 import type { RetroRecovery } from "../../../lib/retro-session-state";
 import type { RetroPhase } from "shared/retrospective";
-import type { RetroHistoryPreference } from "../../../lib/retro-history";
 import { Button } from "ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "ui/components/card";
 
 type Connection = "connecting" | "connected" | "disconnected";
 type Failure = { code: string; message: string };
@@ -23,16 +15,12 @@ export function RetroStatus({
   reconnectAttempt,
   recovery,
   historySaved,
-  historyPreference,
   historyPreferenceSaved,
   historyDisabled,
-  forgetSession,
   expired,
   terminal,
   minutes,
-  expiresAt,
   phase,
-  className = "",
 }: {
   connection: Connection;
   pending: boolean;
@@ -41,68 +29,74 @@ export function RetroStatus({
   reconnectAttempt: number;
   recovery: RetroRecovery;
   historySaved: boolean | null;
-  historyPreference: RetroHistoryPreference | null;
   historyPreferenceSaved: boolean | null;
   historyDisabled: boolean;
-  forgetSession: () => Promise<boolean>;
   expired: boolean;
   terminal: boolean;
   minutes: number | null;
-  expiresAt: number;
   phase: RetroPhase;
-  className?: string;
 }) {
   const status =
     recovery === "offline"
       ? "Offline · reconnects when online"
       : recovery === "hidden"
         ? "Reconnect paused while this tab is hidden"
-        : pending
-          ? connection === "connecting"
+        : connection === "connecting"
+          ? pending
             ? "Restoring your session…"
-            : "Waiting for server confirmation…"
-          : connection === "connecting"
-            ? "Connecting to retrospective…"
-            : connection === "connected"
-              ? "Connected · changes sync live"
-              : "Disconnected · changes are disabled";
+            : "Connecting…"
+          : connection === "connected"
+            ? pending
+              ? "Syncing…"
+              : "Connected"
+            : "Disconnected · changes are disabled";
+  const expiring = !expired && minutes !== null && minutes <= 15;
 
   return (
-    <Card className={`gap-4 py-4 ${className}`}>
-      <CardHeader className="gap-1 px-4">
-        <CardTitle className="flex items-center gap-2 text-sm">
+    <section
+      aria-label="Room status"
+      className="max-w-xl space-y-1 text-xs text-muted-foreground"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
+        <span className="flex items-center gap-1.5">
           <span
             aria-hidden="true"
-            className={`inline-block h-2 w-2 rounded-full ${connection === "connected" ? "bg-emerald-500" : "bg-amber-500"}`}
+            className={`inline-block size-2 rounded-full ${connection === "connected" ? "bg-emerald-500" : "bg-amber-500"}`}
           />
-          Room status
-        </CardTitle>
-        <CardDescription>
           <output aria-live="polite" aria-atomic="true">
             {status}
           </output>
-        </CardDescription>
-      </CardHeader>
-      <CardContent
-        className="space-y-3 px-4 text-xs text-muted-foreground"
-        aria-live="polite"
-        aria-atomic="false"
-      >
+        </span>
+        {phase !== "closed" && (expired || minutes !== null) && (
+          <span
+            className={
+              expired || expiring
+                ? "rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 font-medium text-foreground"
+                : undefined
+            }
+          >
+            {expired ? "Room expired · read-only" : `Expires in ${minutes} min`}
+          </span>
+        )}
         {connection === "disconnected" && !terminal && (
           <Button size="sm" variant="outline" onClick={retry}>
             Retry connection
           </Button>
         )}
+      </div>
+      <div aria-live="polite" aria-atomic="false" className="space-y-1">
         {recovery === "scheduled" && (
-          <output>
+          <output className="block">
             Automatic reconnect scheduled · attempt {reconnectAttempt}
           </output>
         )}
         {recovery === "connecting" && reconnectAttempt > 0 && (
-          <output>Automatic reconnect attempt {reconnectAttempt}…</output>
+          <output className="block">
+            Automatic reconnect attempt {reconnectAttempt}…
+          </output>
         )}
         {recovery === "exhausted" && (
-          <output>
+          <output className="block">
             Automatic reconnect paused after six attempts. Retry when your
             connection is available.
           </output>
@@ -110,96 +104,23 @@ export function RetroStatus({
         {error && !expired && (
           <p className="text-destructive">{error.message}</p>
         )}
-        <div
-          className={
-            expired || (minutes !== null && minutes <= 15)
-              ? "rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-foreground"
-              : undefined
-          }
-        >
-          <p className="font-medium">
-            {expired
-              ? "Room expired · read-only snapshot"
-              : minutes === null
-                ? "Expires two hours after creation"
-                : `Expires in ${minutes} min`}
+        {expiring && phase !== "closed" && (
+          <p className="font-medium text-foreground">
+            Finish and close soon to make final exports available.
           </p>
-          <p className="mt-1">
-            {new Date(expiresAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}{" "}
-            · not extended by activity
-          </p>
-          {!expired && minutes !== null && minutes <= 15 && (
-            <p className="mt-2 font-medium">
-              Finish and close soon to make final exports available.
-            </p>
-          )}
-        </div>
+        )}
         {historyPreferenceSaved === false && (
           <p className="text-destructive">
-            Could not save this history preference. It applies only to this tab;
-            collaboration is not interrupted.
-          </p>
-        )}
-        {historyDisabled && historyPreference?.mode !== "none" && (
-          <p>
-            Browser history is disabled for this room after deletion. Live
-            updates will not recreate the saved entry.
-          </p>
-        )}
-        {historyPreference?.mode === "none" && (
-          <p>
-            Browser history is disabled for this room. Exported backups still
-            work.
-          </p>
-        )}
-        {historyPreference?.mode === "final-only" && phase !== "closed" && (
-          <p>
-            Only the completed takeaway will be saved; in-progress recovery
-            snapshots stay out of browser history.
+            Could not save your history choice. It applies only to this tab.
           </p>
         )}
         {historySaved === false && !historyDisabled && (
           <p className="text-destructive">
-            Could not save this snapshot in browser history. Storage may be
-            blocked or full.
-            {phase === "closed"
-              ? " Export the final result before leaving."
-              : " Final exports become available after closure."}
+            Could not save this retrospective in your browser.
+            {phase === "closed" && " Export the result before you leave."}
           </p>
         )}
-        {historySaved === true && (
-          <p>
-            Browser snapshot saved
-            {phase === "closed" ? " with final action items" : ""}.
-          </p>
-        )}
-        <details className="border-t pt-3">
-          <summary className="cursor-pointer font-medium text-foreground">
-            Privacy and browser storage
-          </summary>
-          <p className="mt-2">
-            The backend keeps a room-scoped HttpOnly identity cookie that
-            JavaScript cannot read. Notes, names and actions are saved in this
-            browser only after you choose a history policy. Anyone sharing this
-            browser profile can read saved history. Exported files are separate
-            backups. Another tab takes over only after you choose Continue.
-          </p>
-          {!expired && (
-            <Button
-              className="mt-3"
-              size="sm"
-              variant="outline"
-              disabled={pending}
-              onClick={() => void forgetSession()}
-            >
-              Forget this browser session
-            </Button>
-          )}
-        </details>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

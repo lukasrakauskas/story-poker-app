@@ -136,7 +136,6 @@ test("forget revokes the server cookie without using JavaScript cookie access", 
 }) => {
   const url = await createRoom(page, "Forget session retro");
   const roomUrl = backendRoomUrl(url);
-  await page.getByText("Privacy and browser storage", { exact: true }).click();
   await expect(
     page.getByRole("button", {
       name: "Forget this browser session",
@@ -211,14 +210,9 @@ test("storage failures stay in the mobile room status without blocking collabora
     };
   });
   await createRoom(page, "Storage blocked retro");
-  const status = page
-    .locator('[data-slot="card"]')
-    .filter({ hasText: "Room status" });
+  const status = page.getByRole("region", { name: "Room status" });
   await expect(
-    status.getByText(/Could not save this snapshot in browser history/)
-  ).toBeVisible();
-  await expect(
-    status.getByText("Privacy and browser storage", { exact: true })
+    status.getByText(/Could not save this retrospective in your browser/)
   ).toBeVisible();
   const statusBox = (await status.boundingBox())!;
   const boardBox = (await page
@@ -250,9 +244,7 @@ test("shows an expiring warning in the desktop room status", async ({
   });
   await page.waitForTimeout(1100);
 
-  const status = page
-    .locator('[data-slot="card"]')
-    .filter({ hasText: "Room status" });
+  const status = page.getByRole("region", { name: "Room status" });
   await expect(status.getByText(/Expires in 15 min/)).toBeVisible();
   await expect(
     status.getByText(/Finish and close soon to make final exports available/)
@@ -280,7 +272,9 @@ test("keeps lobby connection failures and retry next to the entry form", async (
   await expect(
     lobby.getByRole("button", { name: "Retry connection", exact: true })
   ).toBeVisible();
-  await expect(page.getByText("Room status", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Room status" })).toHaveCount(
+    0
+  );
 });
 
 test("requires a choice before storing and saves only the final snapshot in final-only mode", async ({
@@ -385,11 +379,6 @@ test("an explicit opt-out keeps room content out of browser history", async ({
         ).length
     )
   ).toBe(0);
-  await expect(
-    page.getByText("Browser history is disabled for this room", {
-      exact: false,
-    })
-  ).toBeVisible();
 });
 
 test("deleting a room history entry suppresses later writes from its live tab", async ({

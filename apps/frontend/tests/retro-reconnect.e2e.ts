@@ -33,7 +33,7 @@ async function createRoom(page: Page, title: string) {
 }
 
 function status(page: Page) {
-  return page.locator('[data-slot="card"]').filter({ hasText: "Room status" });
+  return page.getByRole("region", { name: "Room status" });
 }
 
 test("automatically resumes after repeated transient connection failures", async ({
@@ -64,7 +64,7 @@ test("automatically resumes after repeated transient connection failures", async
     status(page).getByText(/Automatic reconnect scheduled · attempt 2/)
   ).toBeVisible({ timeout: 5_000 });
   await expect(
-    status(page).getByText("Connected · changes sync live", { exact: true })
+    status(page).getByText("Connected", { exact: true })
   ).toBeVisible({ timeout: 10_000 });
   expect(socketCount).toBe(initialSockets + 3);
   // The resumed socket is server-authoritative; no command is sent while it
@@ -103,7 +103,7 @@ test("refreshes before recovery and never resends an unacknowledged mutation", a
     status(page).getByText(/Connection lost before confirmation/)
   ).toBeVisible();
   await expect(
-    status(page).getByText("Connected · changes sync live", { exact: true })
+    status(page).getByText("Connected", { exact: true })
   ).toBeVisible({ timeout: 10_000 });
   await expect(
     status(page).getByText(/Connection lost before confirmation/)
@@ -159,7 +159,7 @@ test("pauses recovery offline and while hidden, then resumes on browser signals"
     window.dispatchEvent(new Event("online"));
   });
   await expect(
-    status(page).getByText("Connected · changes sync live", { exact: true })
+    status(page).getByText("Connected", { exact: true })
   ).toBeVisible({ timeout: 5_000 });
   expect(socketCount).toBe(initialSockets + 1);
 
@@ -187,7 +187,7 @@ test("pauses recovery offline and while hidden, then resumes on browser signals"
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(
-    status(page).getByText("Connected · changes sync live", { exact: true })
+    status(page).getByText("Connected", { exact: true })
   ).toBeVisible({ timeout: 5_000 });
   expect(socketCount).toBe(initialSockets + 2);
 });

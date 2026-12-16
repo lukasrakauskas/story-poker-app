@@ -11,6 +11,7 @@ Notable changes to Story Poker are recorded here. The dates for untagged milesto
 ### Changed
 
 - Retrospective groups show all their messages together, separated by `---`, on the board and in exports.
+- The retrospective board and sidebar fill the window on larger screens and scroll independently. The room header is smaller, and voting uses the same columns as writing.
 
 ## 1.1.0 - 2026-11-30
 
