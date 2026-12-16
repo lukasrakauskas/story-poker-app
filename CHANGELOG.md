@@ -16,6 +16,10 @@ Notable changes to Story Poker are recorded here. The dates for untagged milesto
 - The retrospective board and sidebar fill the window on larger screens and scroll independently. The room header is smaller, and voting uses the same columns as writing.
 - Retrospective rooms show fewer messages about browser storage. The history choice is one line.
 
+### Fixed
+
+- A malformed retrospective link no longer opens a connection to the server.
+
 ## 1.1.0 - 2026-11-30
 
 ### Added
