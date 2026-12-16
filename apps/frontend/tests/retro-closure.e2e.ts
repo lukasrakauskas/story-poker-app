@@ -51,6 +51,9 @@ test("closure freezes snapshots and save times across presence, reopen and late 
   await expect(
     guest.getByText("Retrospective complete · read-only", { exact: true })
   ).toBeVisible();
+  await expect(
+    page.getByText("Retrospective complete · read-only", { exact: true })
+  ).toBeVisible();
   const originalOwner = await saved(page);
   const originalGuest = await saved(guest);
   expect(JSON.parse(originalOwner).room.closedAt).toEqual(expect.any(Number));

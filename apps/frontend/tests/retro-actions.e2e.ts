@@ -79,7 +79,13 @@ test("edit, reassign, unassign and retain a removed action owner across reconnec
       name: "Mark action complete: Initial step",
       exact: true,
     })
-    .check();
+    .click();
+  await expect(
+    page.getByRole("checkbox", {
+      name: "Mark action incomplete: Initial step",
+      exact: true,
+    })
+  ).toBeChecked();
   await expect(guest.getByText("Owner: Bobby", { exact: true })).toBeVisible();
   await expect(
     guest.getByRole("button", { name: /^Actions for action:/ })
