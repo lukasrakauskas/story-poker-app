@@ -69,28 +69,11 @@ export function RetroHistory() {
           Previous retrospectives
         </h1>
         <p className="text-sm text-muted-foreground">
-          Saved on this browser without an account, including notes, names,
-          comments, and action items. History is saved only after a participant
-          chooses a room-level preference; clearing browser data removes it and
-          it does not sync across devices. Anyone using this browser profile can
-          see it.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Completed retros contain the final actions received while connected.
-          Recovery entries are explicitly consented, may be incomplete, and
-          contain only the private writing visible to the browser that saved
-          them. An exported file is a separate backup; deleting local history
-          does not delete that file.
+          Kept only in this browser. Anyone who uses this browser profile can
+          read them.
         </p>
       </header>
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-        <div>
-          <h2 className="font-semibold">Manage browser history</h2>
-          <p className="text-sm text-muted-foreground">
-            Delete all saved retrospectives and pause future live saves in every
-            open tab until each room is explicitly chosen again.
-          </p>
-        </div>
+      <div className="flex justify-end">
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="destructive" size="sm">
@@ -125,7 +108,7 @@ export function RetroHistory() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </section>
+      </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -135,8 +118,7 @@ export function RetroHistory() {
         <p>Loading saved retrospectives…</p>
       ) : !entries.length ? (
         <p className="rounded-lg border border-dashed p-6 text-muted-foreground">
-          No saved retrospectives yet. Join a room and choose a history
-          preference to save an outcome or consented recovery snapshots.
+          No saved retrospectives yet.
         </p>
       ) : (
         entries.map(({ room, savedAt, viewerId }) => (

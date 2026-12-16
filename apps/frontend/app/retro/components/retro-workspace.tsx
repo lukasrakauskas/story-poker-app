@@ -27,35 +27,33 @@ const phases: {
     id: "write",
     label: "Write",
     description:
-      "Write independently. Only you can see your notes during this phase. Revealing the board shows every note to the team at the same time.",
+      "Only you can see your notes until the moderator reveals the board.",
     next: "Reveal and arrange notes",
   },
   {
     id: "group",
     label: "Arrange",
     description:
-      "Review the revealed board. Drag matching messages together into unnamed stacks or move them across lanes before voting begins.",
+      "Drag a note onto another note to group them. Each group gets one vote and one comment thread.",
     next: "Start voting",
   },
   {
     id: "vote",
     label: "Vote",
     description:
-      "Choose your priorities. Three votes per person, one per note. Totals stay hidden until discussion; click a voted note again to remove your vote.",
+      "Vote for up to three notes or groups. Totals stay hidden until discussion.",
     next: "Start discussion",
   },
   {
     id: "discuss",
     label: "Discuss",
-    description:
-      "Explore your highest-voted notes and agree on concrete next steps.",
+    description: "Start with the most-voted topics and agree on next steps.",
     next: "Close retrospective",
   },
   {
     id: "closed",
     label: "Closed",
-    description:
-      "This retrospective is complete and read-only. Find the saved snapshot in Previous retrospectives, or export a backup.",
+    description: "Export the result to share it with the team.",
   },
 ];
 
@@ -136,9 +134,11 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
       (historyDisabled && historyPreference.mode !== "none"));
 
   return (
-    <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-6 sm:px-8">
+    <main
+      className={`mx-auto flex max-w-[1800px] flex-col gap-4 px-4 py-4 sm:px-6 ${room ? "xl:h-full xl:min-h-[36rem]" : ""}`}
+    >
       <nav
-        className="flex flex-wrap gap-4 text-sm"
+        className="flex shrink-0 flex-wrap gap-4 text-sm"
         aria-label="Retrospective navigation"
       >
         <Link className="underline underline-offset-4" href="/retro">
@@ -188,146 +188,138 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
         <RetroLobby initialCode={initialCode} />
       ) : (
         <>
-          <header className="space-y-5">
-            <div className="min-w-0 space-y-1">
-              <p className="text-sm text-muted-foreground">
-                Retrospective · Room {room.code}
-              </p>
-              <h1 className="break-words text-3xl font-semibold tracking-tight">
+          <header className="shrink-0 space-y-3 rounded-lg border bg-card p-3">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight">
                 {room.title}
               </h1>
+              <RetroStatus
+                connection={connection}
+                pending={pending}
+                error={supportingError}
+                retry={retry}
+                historySaved={historySaved}
+                historyPreferenceSaved={historyPreferenceSaved}
+                historyDisabled={historyDisabled}
+                expired={expired}
+                reconnectAttempt={reconnectAttempt}
+                recovery={recovery}
+                terminal={terminal}
+                minutes={minutes}
+                phase={room.phase}
+              />
             </div>
             <ol
               aria-label="Retrospective phases"
-              className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+              className="grid grid-cols-5 gap-1"
             >
               {phases.map((phase, index) => (
                 <li
                   key={phase.id}
                   aria-current={room.phase === phase.id ? "step" : undefined}
-                  className={`rounded-md border px-3 py-2 text-sm ${room.phase === phase.id ? "border-primary bg-primary text-primary-foreground font-medium" : "text-muted-foreground"}`}
+                  className={`rounded-md px-1 py-1 text-center text-xs sm:text-sm ${room.phase === phase.id ? "bg-primary font-medium text-primary-foreground" : "bg-muted/50 text-muted-foreground"}`}
                 >
-                  {index + 1}. {phase.label}
+                  <span className="hidden sm:inline">{index + 1}. </span>
+                  {phase.label}
                 </li>
               ))}
             </ol>
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
-              <div className="max-w-2xl space-y-1">
-                <h2 className="font-semibold">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <div className="min-w-0 space-y-1 text-sm">
+                <h2
+                  className={
+                    room.phase === "closed" ? "font-semibold" : "sr-only"
+                  }
+                >
                   {room.phase === "closed"
-                    ? "Retrospective complete"
-                    : `${current?.label} together`}
-                  {room.phase === "closed" ? " · read-only" : ""}
+                    ? "Retrospective complete · read-only"
+                    : current?.label}
                 </h2>
-                <p className="text-sm text-muted-foreground">
-                  {current?.description}
-                </p>
-                {room.phase === "write" &&
-                  room.submittedNoteCount !== undefined && (
-                    <output className="block text-sm font-medium">
-                      {room.submittedNoteCount}{" "}
-                      {room.submittedNoteCount === 1 ? "note" : "notes"}{" "}
-                      submitted across the room
+                <p className="text-muted-foreground">{current?.description}</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium empty:hidden">
+                  {room.phase === "write" &&
+                    room.submittedNoteCount !== undefined && (
+                      <output>
+                        {room.submittedNoteCount}{" "}
+                        {room.submittedNoteCount === 1 ? "note" : "notes"}{" "}
+                        submitted across the room
+                      </output>
+                    )}
+                  {room.phase === "vote" && (
+                    <output>{remaining} of 3 votes remaining</output>
+                  )}
+                  {readinessPhase && (
+                    <output>
+                      {readyMembers.length} of {activeMembers.length} active
+                      participants ready
+                      {room.phase === "vote" &&
+                        ` · ${votedMembers.length} of ${activeMembers.length} voted`}
                     </output>
                   )}
-                {room.phase === "vote" && (
-                  <output className="block text-sm font-medium">
-                    {remaining} of 3 votes remaining
-                  </output>
-                )}
-                {readinessPhase && self && (
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <Button
-                      size="sm"
-                      variant={self.ready ? "secondary" : "outline"}
-                      disabled={
-                        disabled ||
-                        (room.phase === "write" &&
-                          !self.ready &&
-                          draftColumns.length > 0)
-                      }
-                      onClick={() => void send({ type: "toggle-ready" })}
-                    >
-                      {self.ready
-                        ? "Mark as not ready"
-                        : room.phase === "write"
-                          ? "Mark writing done"
-                          : "Mark voting done"}
-                    </Button>
-                    {room.phase === "write" &&
-                      !self.ready &&
-                      draftColumns.length > 0 && (
-                        <span className="text-xs font-medium text-destructive">
-                          Submit or clear your note drafts before marking
-                          writing done.
-                        </span>
-                      )}
-                  </div>
-                )}
-                {readinessPhase && (
-                  <output className="block text-sm font-medium">
-                    {readyMembers.length} of {activeMembers.length} active
-                    participants ready
-                    {room.phase === "vote" &&
-                      ` · ${votedMembers.length} of ${activeMembers.length} voted`}
-                  </output>
-                )}
+                </div>
+                {room.phase === "write" &&
+                  !self?.ready &&
+                  draftColumns.length > 0 && (
+                    <p className="text-xs font-medium text-destructive">
+                      Submit or clear your note drafts before marking writing
+                      done.
+                    </p>
+                  )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 {room.phase !== "closed" && (
                   <PhaseTimerControl
+                    compact
                     timer={room.phaseTimer}
                     moderator={moderator}
                     disabled={disabled}
                     send={(timer) => void send({ type: "phase-timer", timer })}
                   />
                 )}
-                {!moderator && room.phase !== "closed" && (
-                  <p className="text-xs text-muted-foreground">
-                    The moderator moves the team to the next phase.
-                  </p>
+                {readinessPhase && self && (
+                  <Button
+                    variant={self.ready ? "secondary" : "outline"}
+                    disabled={
+                      disabled ||
+                      (room.phase === "write" &&
+                        !self.ready &&
+                        draftColumns.length > 0)
+                    }
+                    onClick={() => void send({ type: "toggle-ready" })}
+                  >
+                    {self.ready
+                      ? "Mark as not ready"
+                      : room.phase === "write"
+                        ? "Mark writing done"
+                        : "Mark voting done"}
+                  </Button>
+                )}
+                {moderator && current?.next && room.phase !== "closed" && (
+                  <PhaseAdvanceDialog
+                    phase={room.phase}
+                    label={current.next}
+                    disabled={disabled}
+                    notReadyNames={notReadyNames}
+                    hasUnsentDraft={draftColumns.length > 0}
+                    onConfirm={async () => {
+                      const success = await send({ type: "advance" });
+                      if (success) setDraftColumns([]);
+                      return success;
+                    }}
+                  />
                 )}
               </div>
-              {moderator && current?.next && room.phase !== "closed" && (
-                <PhaseAdvanceDialog
-                  phase={room.phase}
-                  label={current.next}
-                  disabled={disabled}
-                  notReadyNames={notReadyNames}
-                  hasUnsentDraft={draftColumns.length > 0}
-                  onConfirm={async () => {
-                    const success = await send({ type: "advance" });
-                    if (success) setDraftColumns([]);
-                    return success;
-                  }}
-                />
-              )}
             </div>
           </header>
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <RetroStatus
-              className="order-1 xl:col-start-2 xl:row-start-1"
-              connection={connection}
-              pending={pending}
-              error={supportingError}
-              retry={retry}
-              historySaved={historySaved}
-              historyPreference={historyPreference}
-              historyPreferenceSaved={historyPreferenceSaved}
-              historyDisabled={historyDisabled}
-              forgetSession={() => forgetRememberedSession(room.code)}
-              expired={expired}
-              reconnectAttempt={reconnectAttempt}
-              recovery={recovery}
-              terminal={terminal}
-              minutes={minutes}
-              expiresAt={room.expiresAt}
-              phase={room.phase}
-            />
-            <div className="order-2 min-w-0 space-y-6 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[minmax(0,1fr)]">
+            <div
+              key={room.phase}
+              className="min-w-0 space-y-4 xl:overflow-y-auto xl:overscroll-contain xl:p-1"
+            >
               {historyChoiceRequired && (
                 <RetroHistoryChoice
                   key={`${room.code}:${room.expiresAt}:${historyPreference?.mode ?? "new"}`}
                   previous={historyPreference}
-                  disabledAfterDelete={historyDisabled}
                   onChoose={chooseHistoryPreference}
                 />
               )}
@@ -371,11 +363,7 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
             </div>
             <aside
               aria-label="Room information and actions"
-              className={`order-3 space-y-4 xl:col-start-2 xl:row-start-2 ${
-                room.phase !== "discuss" && room.phase !== "closed"
-                  ? "[@media(min-width:80rem)_and_(min-height:48rem)]:sticky xl:top-6"
-                  : ""
-              }`}
+              className="space-y-4 xl:overflow-y-auto xl:overscroll-contain xl:p-1"
             >
               {((room.phase === "discuss" && !compactDiscussion) ||
                 room.phase === "closed") && (
@@ -391,6 +379,12 @@ export function RetroWorkspace({ initialCode }: { initialCode?: string }) {
                 selfId={selfId}
                 disabled={disabled}
                 send={send}
+                onForget={
+                  expired
+                    ? undefined
+                    : () => void forgetRememberedSession(room.code)
+                }
+                forgetDisabled={pending}
               />
             </aside>
           </div>

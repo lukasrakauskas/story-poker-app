@@ -1,4 +1,4 @@
-import { expect, test, seedRetroNotes } from "./retro-fixtures";
+import { advanceRetroTo, expect, seedRetroNotes, test } from "./retro-fixtures";
 
 test("keeps the room status and note actions usable on desktop and mobile", async ({
   retro,
@@ -8,9 +8,7 @@ test("keeps the room status and note actions usable on desktop and mobile", asyn
   await seedRetroNotes(page, [
     { column: "went-well", text: "Responsive note" },
   ]);
-  const status = page
-    .locator('[data-slot="card"]')
-    .filter({ hasText: "Room status" });
+  const status = page.getByRole("region", { name: "Room status" });
   const desktopBoard = page.getByLabel("Retrospective notes", { exact: true });
   const desktopStatusBox = (await status.boundingBox())!;
   const desktopBoardBox = (await desktopBoard.boundingBox())!;
@@ -43,4 +41,36 @@ test("keeps the room status and note actions usable on desktop and mobile", asyn
   });
   await page.keyboard.press("Escape");
   await expect(noteActions).toBeFocused();
+});
+
+test("keeps the sidebar in view and inside the window while the discussion scrolls", async ({
+  retro,
+}) => {
+  await retro.createRoom("Sidebar room");
+  const page = retro.owner.page;
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await seedRetroNotes(
+    page,
+    Array.from({ length: 12 }, (_, index) => ({
+      column: "ideas" as const,
+      text: `Topic ${index + 1}`,
+    }))
+  );
+  await advanceRetroTo(page, "discuss");
+  const sidebar = page.getByRole("complementary", {
+    name: "Room information and actions",
+  });
+  const before = (await sidebar.boundingBox())!;
+  const last = page.getByRole("article").last();
+  await expect(last).not.toBeInViewport();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  expect(await sidebar.boundingBox()).toEqual(before);
+  expect(before.y + before.height).toBeLessThanOrEqual(800);
+  expect(before.y + before.height).toBeGreaterThan(760);
+  expect(
+    await page
+      .locator("#app-content")
+      .evaluate((element) => element.scrollHeight <= element.clientHeight)
+  ).toBe(true);
 });

@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import {
   DndContext,
   DragOverlay,
@@ -25,16 +31,13 @@ import type {
   RetroRoom,
 } from "shared/retrospective";
 import type { RetroSession } from "../../../hooks/use-retro-socket";
-import {
-  ChevronDown,
-  ChevronUp,
-  GripVertical,
-  MousePointer2,
-} from "lucide-react";
+import { GripVertical, MousePointer2 } from "lucide-react";
+import { retroNoteTargets } from "shared/retro-priorities";
 import { Badge } from "ui/components/badge";
 import { ItemActions } from "./item-actions";
 import { NoteGif } from "./note-gif";
 import { columns } from "./note-board";
+import { NoteSeparator } from "./note-separator";
 
 const collisionDetection: CollisionDetection = (args) => {
   const hits = args.pointerCoordinates
@@ -82,29 +85,6 @@ type DragData = {
   moveStack: boolean;
   notes: RetroNote[];
 };
-
-type NoteUnit = {
-  id: string;
-  notes: RetroNote[];
-};
-
-function noteUnits(room: RetroRoom, column: RetroColumn): NoteUnit[] {
-  const seen = new Set<string>();
-  const units: NoteUnit[] = [];
-  for (const note of room.notes.filter((item) => item.column === column)) {
-    if (!note.stackId) {
-      units.push({ id: note.id, notes: [note] });
-      continue;
-    }
-    if (seen.has(note.stackId)) continue;
-    seen.add(note.stackId);
-    units.push({
-      id: note.stackId,
-      notes: room.notes.filter((item) => item.stackId === note.stackId),
-    });
-  }
-  return units;
-}
 
 export function NoteGrouping({
   room,
@@ -216,15 +196,7 @@ export function NoteGrouping({
   }
 
   return (
-    <section aria-label="Retrospective notes" className="space-y-5">
-      <div className="space-y-1">
-        <h2 className="font-semibold">Stack related notes</h2>
-        <p className="text-sm text-muted-foreground">
-          Drag a note onto another note to stack matching ideas, or drag it into
-          another lane. Select a stack to reveal every original message. Every
-          note remains its own voting choice.
-        </p>
-      </div>
+    <section aria-label="Retrospective notes">
       <DndContext
         id="retro-grouping"
         sensors={sensors}
@@ -236,7 +208,7 @@ export function NoteGrouping({
         accessibility={{
           screenReaderInstructions: {
             draggable:
-              "Press Space to pick up a note or stack, use arrow keys to choose a lane or note, press Space to drop, or Escape to cancel.",
+              "Press Space to pick up a note or group, use arrow keys to choose a lane or note, press Space to drop, or Escape to cancel.",
           },
           announcements: {
             onDragStart: ({ active }) =>
@@ -256,7 +228,10 @@ export function NoteGrouping({
         <div ref={board} className="relative">
           <div className="grid items-start gap-4 lg:grid-cols-3">
             {columns.map((column) => {
-              const units = noteUnits(room, column.id);
+              const notes = room.notes.filter(
+                (note) => note.column === column.id
+              );
+              const units = retroNoteTargets({ notes });
               return (
                 <DropTarget
                   key={column.id}
@@ -268,11 +243,16 @@ export function NoteGrouping({
                     aria-label={`${column.title} lane`}
                     className={`min-w-0 space-y-3 rounded-lg border border-t-4 bg-muted/30 p-3 ${column.accent}`}
                   >
-                    <h3 className="font-semibold">{column.title}</h3>
+                    <h2 className="font-semibold">
+                      {column.title}{" "}
+                      <Badge variant="secondary" size="count" className="ml-1">
+                        {notes.length}
+                      </Badge>
+                    </h2>
                     {units.map((unit) => (
                       <StackCard
-                        key={unit.id}
-                        unit={unit}
+                        key={unit.note.stackId ?? unit.id}
+                        notes={unit.notes}
                         room={room}
                         moderator={moderator}
                         disabled={disabled}
@@ -316,7 +296,7 @@ export function NoteGrouping({
               </p>
               {active.notes.length > 1 && (
                 <p className="mt-2 font-medium">
-                  {active.notes.length} stacked notes
+                  {active.notes.length} grouped notes
                 </p>
               )}
             </div>
@@ -351,23 +331,22 @@ function DropTarget({
 }
 
 function StackCard({
-  unit,
+  notes,
   room,
   moderator,
   disabled,
   remote,
   send,
 }: {
-  unit: NoteUnit;
+  notes: RetroNote[];
   room: RetroRoom;
   moderator: boolean;
   disabled: boolean;
   remote?: RetroPresenceEvent["data"];
   send: RetroSession["send"];
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const representative = unit.notes[0];
-  const stacked = unit.notes.length > 1;
+  const [representative] = notes;
+  const stacked = notes.length > 1;
   const color = remote ? memberColor(remote.memberId) : undefined;
   const member = remote
     ? room.members.find((candidate) => candidate.id === remote.memberId)
@@ -375,10 +354,14 @@ function StackCard({
   const dragData: DragData = {
     noteId: representative.id,
     moveStack: stacked,
-    notes: unit.notes,
+    notes,
   };
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
-    useDraggable({ id: `unit:${unit.id}`, disabled, data: dragData });
+    useDraggable({
+      id: `unit:${representative.stackId ?? representative.id}`,
+      disabled,
+      data: dragData,
+    });
 
   return (
     <DropTarget
@@ -387,143 +370,127 @@ function StackCard({
       data={{
         column: representative.column,
         targetNoteId: representative.id,
-        label: stacked
-          ? `${unit.notes.length} stacked notes`
-          : representative.text,
+        label: stacked ? `${notes.length} grouped notes` : representative.text,
       }}
     >
-      <div className="relative pb-1 pr-1">
-        {stacked && (
+      <article
+        ref={setNodeRef}
+        style={
+          color
+            ? { borderColor: color, boxShadow: `0 0 0 2px ${color}` }
+            : undefined
+        }
+        className={`space-y-2 rounded-lg border bg-card p-3 text-card-foreground shadow-sm transition-[border-color,box-shadow,opacity] ${isDragging ? "opacity-30" : ""}`}
+      >
+        {stacked ? (
           <>
-            <div className="absolute inset-1 translate-x-1 translate-y-1 rounded-md border bg-card" />
-            <div className="absolute inset-0.5 translate-x-0.5 translate-y-0.5 rounded-md border bg-card" />
-          </>
-        )}
-        <article
-          ref={setNodeRef}
-          style={
-            color
-              ? { borderColor: color, boxShadow: `0 0 0 2px ${color}` }
-              : undefined
-          }
-          className={`relative space-y-3 rounded-md border bg-card p-3 text-card-foreground shadow-sm transition-[border-color,box-shadow,opacity] ${isDragging ? "opacity-30" : ""}`}
-        >
-          <div className="flex items-start gap-2">
-            <button
-              ref={setActivatorNodeRef}
-              type="button"
-              {...attributes}
-              {...listeners}
-              aria-label={`Drag ${stacked ? "stack" : "note"}: ${representative.text}`}
-              disabled={disabled}
-              className="touch-none rounded p-2 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
-            >
-              <GripVertical className="size-4" />
-            </button>
-            {stacked ? (
-              <button
-                type="button"
-                className="min-w-0 flex-1 space-y-1 text-left"
-                aria-expanded={expanded}
-                onClick={() => setExpanded((current) => !current)}
-              >
-                <span className="block whitespace-pre-wrap break-words text-sm">
-                  {representative.text}
-                </span>
-                <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                  {expanded ? (
-                    <ChevronUp className="size-3" />
-                  ) : (
-                    <ChevronDown className="size-3" />
-                  )}
-                  {unit.notes.length} matching notes
-                </span>
-              </button>
-            ) : (
-              <div className="min-w-0 flex-1">
-                <p className="whitespace-pre-wrap break-words text-sm">
-                  {representative.text}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {representative.authorName}
-                </p>
-                {representative.gif && (
-                  <NoteGif
-                    key={representative.gif.url}
-                    gif={representative.gif}
-                  />
-                )}
-              </div>
-            )}
-            {moderator && !stacked && (
-              <ItemActions
-                kind="note"
-                text={representative.text}
+            <div className="flex items-center gap-2 border-b pb-2">
+              <DragHandle
+                ref={setActivatorNodeRef}
+                label={`Drag group: ${representative.text}`}
                 disabled={disabled}
-                onDelete={() =>
-                  send({ type: "delete-note", id: representative.id })
-                }
+                {...attributes}
+                {...listeners}
               />
-            )}
-          </div>
-          {member && (
-            <Badge variant="outline" style={{ borderColor: color, color }}>
-              {member.name} is moving this
-            </Badge>
-          )}
-          {stacked && expanded && (
-            <div className="space-y-2 border-t pt-3">
-              {unit.notes.map((note) => (
+              <Badge variant="secondary">{notes.length} grouped notes</Badge>
+            </div>
+            {notes.map((note, index) => (
+              <Fragment key={note.id}>
+                {index > 0 && <NoteSeparator />}
                 <StackedNote
-                  key={note.id}
                   note={note}
                   moderator={moderator}
                   disabled={disabled}
                   send={send}
                 />
-              ))}
-            </div>
-          )}
-        </article>
-      </div>
+              </Fragment>
+            ))}
+          </>
+        ) : (
+          <div className="flex items-start gap-2">
+            <DragHandle
+              ref={setActivatorNodeRef}
+              label={`Drag note: ${representative.text}`}
+              disabled={disabled}
+              {...attributes}
+              {...listeners}
+            />
+            <ArrangedNote
+              note={representative}
+              moderator={moderator}
+              disabled={disabled}
+              send={send}
+            />
+          </div>
+        )}
+        {member && (
+          <Badge variant="outline" style={{ borderColor: color, color }}>
+            {member.name} is moving this
+          </Badge>
+        )}
+      </article>
     </DropTarget>
   );
 }
 
-function StackedNote({
-  note,
-  moderator,
-  disabled,
-  send,
-}: {
+type ArrangedNoteProps = {
   note: RetroNote;
   moderator: boolean;
   disabled: boolean;
   send: RetroSession["send"];
-}) {
+};
+
+function StackedNote({ note, moderator, disabled, send }: ArrangedNoteProps) {
   const data: DragData = { noteId: note.id, moveStack: false, notes: [note] };
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
     useDraggable({ id: `note:${note.id}`, disabled, data });
   return (
     <div
       ref={setNodeRef}
-      className={`flex items-start gap-2 rounded border bg-muted/20 p-2 ${isDragging ? "opacity-30" : ""}`}
+      className={`flex items-start gap-2 ${isDragging ? "opacity-30" : ""}`}
     >
-      <button
+      <DragHandle
         ref={setActivatorNodeRef}
-        type="button"
+        label={`Drag note: ${note.text}`}
+        disabled={disabled}
         {...attributes}
         {...listeners}
-        aria-label={`Drag note: ${note.text}`}
+      />
+      <ArrangedNote
+        note={note}
+        moderator={moderator}
         disabled={disabled}
-        className="touch-none rounded p-1 text-muted-foreground hover:bg-muted"
-      >
-        <GripVertical className="size-3" />
-      </button>
-      <div className="min-w-0 flex-1">
+        send={send}
+      />
+    </div>
+  );
+}
+
+function DragHandle({
+  label,
+  ...props
+}: ComponentProps<"button"> & { label: string }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      aria-label={label}
+      className="shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+    >
+      <GripVertical className="size-4" />
+    </button>
+  );
+}
+
+function ArrangedNote({ note, moderator, disabled, send }: ArrangedNoteProps) {
+  return (
+    <>
+      <div className="min-w-0 flex-1 space-y-1">
         <p className="whitespace-pre-wrap break-words text-sm">{note.text}</p>
-        <p className="text-xs text-muted-foreground">{note.authorName}</p>
         {note.gif && <NoteGif key={note.gif.url} gif={note.gif} />}
+        <p className="break-words text-xs text-muted-foreground">
+          {note.authorName}
+        </p>
       </div>
       {moderator && (
         <ItemActions
@@ -533,7 +500,7 @@ function StackedNote({
           onDelete={() => send({ type: "delete-note", id: note.id })}
         />
       )}
-    </div>
+    </>
   );
 }
 

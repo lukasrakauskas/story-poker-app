@@ -12,6 +12,7 @@ test("shares phase timers with a mobile participant and clears them when the pha
   await expect(guest.getByRole("button", { name: "Start timer" })).toHaveCount(
     0
   );
+  await owner.getByRole("button", { name: "Timer controls" }).click();
   await owner.getByLabel("Timer (minutes)").fill("2");
   await owner.getByRole("button", { name: "Start timer" }).click();
   await expect(guest.getByRole("timer")).toHaveText(/^(2:00|1:59)$/);
@@ -29,6 +30,7 @@ test("shares phase timers with a mobile participant and clears them when the pha
   await expect(guest.getByRole("timer")).toHaveCount(0);
   await owner.getByRole("button", { name: "Start timer" }).click();
   await expect(guest.getByRole("timer")).toBeVisible();
+  await owner.keyboard.press("Escape");
   await advanceRetroPhase(owner, "Reveal and arrange notes");
   await expect(guest.getByRole("timer")).toHaveCount(0);
 });

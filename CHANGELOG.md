@@ -4,6 +4,22 @@ Notable changes to Story Poker are recorded here. The dates for untagged milesto
 
 ## Unreleased
 
+### Added
+
+- Retrospective groups have one vote and one comment thread for the whole group.
+- Press Cmd+Enter or Ctrl+Enter to submit a retrospective note, comment, or action item.
+- Search gifs.so and attach a GIF to a retrospective note from the icon next to the add button. This replaces the GIPHY link field; GIFs already attached still play.
+
+### Changed
+
+- Retrospective groups show all their messages together, separated by `---`, on the board and in exports.
+- The retrospective board and sidebar fill the window on larger screens and scroll independently. The room header is smaller, and voting uses the same columns as writing.
+- Retrospective rooms show fewer messages about browser storage. The history choice is one line.
+
+### Fixed
+
+- A malformed retrospective link no longer opens a connection to the server.
+
 ## 1.1.0 - 2026-11-30
 
 ### Added

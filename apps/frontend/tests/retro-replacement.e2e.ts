@@ -66,7 +66,7 @@ test("recovers moderation and removes a stale participant through the live socke
     .getByRole("button", { name: "Continue as Alice", exact: true })
     .click();
   await expect(
-    owner.page.getByText("Connected · changes sync live", { exact: true })
+    owner.page.getByText("Connected", { exact: true })
   ).toBeVisible();
   await expect(
     owner.page.getByRole("button", {

@@ -14,6 +14,13 @@ export function parseRetroRoomCode(pathname: string): string | null {
   }
 }
 
+export function isMalformedRetroRoomPath(pathname: string): boolean {
+  return (
+    /^\/retro\/[^/]+\/?$/.test(pathname) &&
+    parseRetroRoomCode(pathname) === null
+  );
+}
+
 /** Browser-only route adapter used by the React composition hook. */
 export function createBrowserRetroNavigation(): RetroNavigationAdapter {
   return {

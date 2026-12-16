@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   RetroSessionClient,
@@ -8,6 +9,7 @@ import {
 } from "../lib/retro-session-client";
 import {
   createBrowserRetroNavigation,
+  isMalformedRetroRoomPath,
   parseRetroRoomCode,
 } from "../lib/retro-route";
 import { RetroHistorySession } from "../lib/retro-history-session";
@@ -69,6 +71,7 @@ export function useRetroSocket(initialCode?: string) {
     if (typeof window === "undefined") return null;
     return parseRetroRoomCode(window.location.pathname);
   }, [initialCode]);
+  const malformedLink = isMalformedRetroRoomPath(usePathname());
   const url = useMemo(() => retroWebSocketUrl(), []);
   const transport = useMemo(
     () => new WebSocketTransport({ url, queueWhileConnecting: false }),
@@ -112,6 +115,7 @@ export function useRetroSocket(initialCode?: string) {
   }, [history]);
 
   useEffect(() => {
+    if (malformedLink) return;
     client.start();
     const updateEnvironment = () =>
       client.setEnvironment(
@@ -128,7 +132,7 @@ export function useRetroSocket(initialCode?: string) {
       document.removeEventListener("visibilitychange", updateEnvironment);
       client.dispose();
     };
-  }, [client]);
+  }, [client, malformedLink]);
 
   const state = useSyncExternalStore(
     client.subscribe,

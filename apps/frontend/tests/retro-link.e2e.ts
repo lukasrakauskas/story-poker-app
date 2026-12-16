@@ -170,5 +170,10 @@ test("rejects malformed room links before opening a WebSocket", async ({
   await page.goto("/retro/not-a-room!");
   await expect(page.getByText(/room link is invalid/i)).toBeVisible();
   await expect(page.getByLabel("Your name")).toHaveCount(0);
+  await page.waitForTimeout(1_500);
   expect(await page.evaluate(() => window.retroSocketAttempts)).toBe(0);
+  await page
+    .getByRole("link", { name: "Start or join a room", exact: true })
+    .click();
+  await expect(page.getByText("Connected · ready to enter")).toBeVisible();
 });
