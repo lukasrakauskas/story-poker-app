@@ -11,13 +11,7 @@ import {
 } from "shared/retrospective";
 import type { RetroSession } from "../../../hooks/use-retro-socket";
 import { Button } from "ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "ui/components/card";
+import { Card, CardContent, CardHeader, CardTitle } from "ui/components/card";
 import { Input } from "ui/components/input";
 import { Label } from "ui/components/label";
 import { Textarea } from "ui/components/textarea";
@@ -42,16 +36,11 @@ export function ActionItems({
 }: Props & { onFollowSource?: (anchor: string) => void }) {
   const editable = moderator && room.phase === "discuss";
   return (
-    <Card>
-      <CardHeader>
+    <Card className="gap-3 py-4">
+      <CardHeader className="px-4">
         <CardTitle>Action items</CardTitle>
-        <CardDescription>
-          {room.phase === "closed"
-            ? "Your team’s final next steps. Check your saved history or export a backup."
-            : "Agree on a next step and who will take it. The moderator records actions."}
-        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-4 px-4">
         {room.actions.length ? (
           <ul className="space-y-3">
             {room.actions.map((action) => (
@@ -67,10 +56,7 @@ export function ActionItems({
             ))}
           </ul>
         ) : (
-          <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-            No actions yet. What is one concrete thing the team can do
-            differently?
-          </p>
+          <p className="text-sm text-muted-foreground">No actions yet.</p>
         )}
         {editable && (
           <ActionEditor room={room} disabled={disabled} send={send} />
@@ -211,7 +197,7 @@ export function ActionEditor({
             ? `New action from ${source.kind}`
             : "New action"
       }
-      className="space-y-3 border-t pt-4"
+      className={`w-full space-y-3 ${source ? "order-last" : "border-t pt-3"}`}
       onSubmit={async (event) => {
         event.preventDefault();
         if (disabled || invalid) return;
@@ -250,7 +236,7 @@ export function ActionEditor({
         <Textarea
           id={`${id}-text`}
           maxLength={1000}
-          className="min-h-24 resize-y"
+          className="min-h-16 resize-y"
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder="A specific, achievable change…"

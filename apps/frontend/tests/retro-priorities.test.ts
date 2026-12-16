@@ -84,9 +84,8 @@ test("discussion keeps stacks together and ranks their aggregate votes", () => {
     ["first", "second"]
   );
   for (const output of [roomAsMarkdown(stacked), roomAsText(stacked)]) {
-    assert.match(output, /3 votes · 2 grouped messages/);
-    assert.match(output, /first/);
-    assert.match(output, /second/);
+    assert.match(output, /3 votes · 2 grouped notes/);
+    assert.match(output, /first — Alice\n\n---\n\n.*second — Alice/);
   }
 });
 

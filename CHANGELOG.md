@@ -4,6 +4,14 @@ Notable changes to Story Poker are recorded here. The dates for untagged milesto
 
 ## Unreleased
 
+### Added
+
+- Retrospective groups have one vote and one comment thread for the whole group.
+
+### Changed
+
+- Retrospective groups show all their messages together, separated by `---`, on the board and in exports.
+
 ## 1.1.0 - 2026-11-30
 
 ### Added

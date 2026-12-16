@@ -38,19 +38,21 @@ function rankedLines(room: RetroRoom, markdown: boolean): string[] {
   };
   for (const target of retroPriorities(room)) {
     const grouped =
-      target.notes.length > 1
-        ? ` · ${target.notes.length} grouped messages`
-        : "";
+      target.notes.length > 1 ? ` · ${target.notes.length} grouped notes` : "";
     lines.push(
       "",
       `${markdown ? "### " : ""}${target.note.stackId ? fragment("group", target.note.stackId) : ""}${priorityLabel(target)} · ${target.voteCount ?? 0} votes${grouped}`,
-      ...target.notes.flatMap((note) => [
-        `- ${fragment("note", note.id)}${noteText(note, escape)} — ${escape(note.authorName)}`,
-        ...(note.comments ?? []).map(
+      ...target.notes.flatMap((note, index) => [
+        ...(index > 0 ? ["", "---", ""] : []),
+        `${fragment("note", note.id)}${noteText(note, escape)} — ${escape(note.authorName)}`,
+      ]),
+      "",
+      ...target.notes.flatMap((note) =>
+        (note.comments ?? []).map(
           (comment) =>
-            `  - ${fragment("comment", comment.id)}Comment by ${escape(comment.authorName)}${comment.edited ? " (edited)" : ""}: ${escape(comment.text)}`
-        ),
-      ])
+            `- ${fragment("comment", comment.id)}Comment by ${escape(comment.authorName)}${comment.edited ? " (edited)" : ""}: ${escape(comment.text)}`
+        )
+      )
     );
   }
   return lines;

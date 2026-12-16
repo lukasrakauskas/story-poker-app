@@ -28,17 +28,6 @@ async function drag(page: Page, handle: Locator, target: Locator) {
   await finishDrag(page, target);
 }
 
-async function expandStack(toggle: Locator) {
-  // The drag sensor briefly suppresses clicks after a pointer drop.
-  await expect(async () => {
-    if ((await toggle.getAttribute("aria-expanded")) === "false")
-      await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true", {
-      timeout: 300,
-    });
-  }).toPass({ timeout: 5_000 });
-}
-
 test("stacks notes across live lanes and shares interpolated drag presence", async ({
   page,
   browser,
@@ -94,26 +83,22 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   await finishDrag(page, page.getByText("Second note", { exact: true }));
 
   await expect(
-    page.getByText("2 matching notes", { exact: true })
+    page.getByText("2 grouped notes", { exact: true })
   ).toBeVisible();
   await expect(
-    guest.getByText("2 matching notes", { exact: true })
+    guest.getByText("2 grouped notes", { exact: true })
   ).toBeVisible();
   await expect(
     guest.getByText("Alice is moving this", { exact: true })
   ).toHaveCount(0);
 
-  const stackToggle = page.getByRole("button", {
-    name: /Second note.*2 matching notes/,
-  });
-  await expandStack(stackToggle);
   await expect(page.getByText("First note", { exact: true })).toBeVisible();
 
   const ideas = page.getByRole("region", { name: "Ideas lane", exact: true });
   await drag(
     page,
     page.getByRole("button", {
-      name: "Drag stack: Second note",
+      name: "Drag group: Second note",
       exact: true,
     }),
     ideas
@@ -121,21 +106,20 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   await expect(
     guest
       .getByRole("region", { name: "Ideas lane", exact: true })
-      .getByText("2 matching notes", { exact: true })
+      .getByText("2 grouped notes", { exact: true })
   ).toBeVisible();
 
-  // Expanding exposes original messages; dragging one out dissolves a singleton stack.
-  const movedStackToggle = ideas.getByRole("button", {
-    name: /Second note.*2 matching notes/,
-  });
-  await expect(movedStackToggle).toHaveAttribute("aria-expanded", "false");
-  await expandStack(movedStackToggle);
+  await expect(
+    ideas.getByText("2 grouped notes", { exact: true })
+  ).toBeVisible();
+
+  // Dragging one message out dissolves a singleton group.
   await drag(
     page,
     page.getByRole("button", { name: "Drag note: First note", exact: true }),
     page.getByRole("region", { name: "To improve lane", exact: true })
   );
-  await expect(page.getByText("2 matching notes", { exact: true })).toHaveCount(
+  await expect(page.getByText("2 grouped notes", { exact: true })).toHaveCount(
     0
   );
   await expect(
@@ -151,7 +135,7 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
     guest.getByText("First note", { exact: true })
   );
   await expect(
-    page.getByText("2 matching notes", { exact: true })
+    page.getByText("2 grouped notes", { exact: true })
   ).toBeVisible();
 
   await page.reload();
@@ -161,7 +145,7 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   await expect(
     page
       .getByRole("region", { name: "To improve lane", exact: true })
-      .getByText("2 matching notes", { exact: true })
+      .getByText("2 grouped notes", { exact: true })
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Start voting", exact: true }).click();
@@ -169,7 +153,7 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
     .getByRole("button", { name: "Confirm start voting", exact: true })
     .click();
   const groupedTarget = page
-    .getByText("2 grouped messages", { exact: true })
+    .getByText("2 grouped notes", { exact: true })
     .locator("xpath=ancestor::article");
   await expect(
     groupedTarget.getByText("First note", { exact: true })
@@ -177,13 +161,20 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
   await expect(
     groupedTarget.getByText("Third note", { exact: true })
   ).toBeVisible();
-  await expect(groupedTarget.getByText("Vote", { exact: true })).toHaveCount(2);
-  await groupedTarget.getByText("Vote", { exact: true }).first().click();
-  await expect(groupedTarget.getByText("Voted", { exact: true })).toHaveCount(
-    1
-  );
-  await expect(groupedTarget.getByText("Vote", { exact: true })).toHaveCount(1);
-  await expect(page.getByText("Vote", { exact: true })).toHaveCount(2);
+  await expect(groupedTarget.getByText("---", { exact: true })).toHaveCount(1);
+  await groupedTarget
+    .getByRole("button", { name: "Vote for group: First note", exact: true })
+    .click();
+  await expect(
+    groupedTarget.getByRole("button", {
+      name: "Remove vote from group: First note",
+      exact: true,
+    })
+  ).toHaveText("Voted");
+  await expect(
+    page.getByRole("article").getByText("Vote", { exact: true })
+  ).toHaveCount(1);
+  await expect(page.getByText("2 of 3 votes remaining")).toBeVisible();
 
   await page
     .getByRole("button", { name: "Start discussion", exact: true })
@@ -192,7 +183,7 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
     .getByRole("button", { name: "Confirm start discussion", exact: true })
     .click();
   const discussionGroup = page
-    .getByText("2 grouped messages", { exact: true })
+    .getByText("2 grouped notes", { exact: true })
     .locator("xpath=ancestor::article");
   await expect(
     discussionGroup.getByText("First note", { exact: true })
@@ -201,7 +192,21 @@ test("stacks notes across live lanes and shares interpolated drag presence", asy
     discussionGroup.getByText("Third note", { exact: true })
   ).toBeVisible();
   await expect(
-    discussionGroup.getByText("1 vote across group", { exact: true })
+    discussionGroup.getByText("1 vote", { exact: true })
+  ).toBeVisible();
+  await guest
+    .getByRole("article")
+    .filter({ hasText: "2 grouped notes" })
+    .getByRole("button", { name: "Add comment", exact: true })
+    .click();
+  await guest.getByLabel("Comment", { exact: true }).fill("Covers both notes");
+  await guest
+    .getByRole("button", { name: "Post comment", exact: true })
+    .click();
+  await expect(
+    discussionGroup
+      .getByRole("region", { name: "Group comments", exact: true })
+      .getByText("Covers both notes", { exact: true })
   ).toBeVisible();
   await discussionGroup
     .getByRole("button", { name: "Create action from group", exact: true })

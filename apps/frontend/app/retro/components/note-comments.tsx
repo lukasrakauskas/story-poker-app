@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import {
   RETRO_MAX_COMMENT_LENGTH,
   RETRO_MAX_NOTE_COMMENTS,
@@ -21,12 +21,13 @@ type DiscussionProps = {
 };
 
 export function NoteComments({
-  note,
+  notes,
   room,
   selfId,
   disabled,
   send,
-}: DiscussionProps & { note: RetroNote }) {
+  children,
+}: DiscussionProps & { notes: RetroNote[]; children?: ReactNode }) {
   const [composing, setComposing] = useState(false);
   const composerButton = useRef<HTMLButtonElement>(null);
   const editorId = useId();
@@ -34,7 +35,12 @@ export function NoteComments({
     setComposing(false);
     requestAnimationFrame(() => composerButton.current?.focus());
   };
-  const comments = note.comments ?? [];
+  const [representative] = notes;
+  const comments = notes.flatMap((note) =>
+    (note.comments ?? []).map((comment) => ({ noteId: note.id, comment }))
+  );
+  const full =
+    (representative.comments?.length ?? 0) >= RETRO_MAX_NOTE_COMMENTS;
   const editable = room.phase === "discuss" && !!selfId;
   const moderator = room.members.some(
     (member) => member.id === selfId && member.moderator
@@ -42,20 +48,27 @@ export function NoteComments({
   if (!editable && !comments.length) return null;
 
   return (
-    <section aria-label="Note comments" className="space-y-3 border-t pt-3">
+    <section
+      aria-label={notes.length > 1 ? "Group comments" : "Note comments"}
+      className="space-y-3 border-t pt-3"
+    >
       <p
         aria-live="polite"
-        className="text-xs font-medium text-muted-foreground"
+        className={
+          comments.length
+            ? "text-xs font-medium text-muted-foreground"
+            : "sr-only"
+        }
       >
         {comments.length} {comments.length === 1 ? "comment" : "comments"}
       </p>
       {!!comments.length && (
         <ul className="space-y-2">
-          {comments.map((comment) => (
+          {comments.map(({ noteId, comment }) => (
             <CommentRow
               key={comment.id}
               comment={comment}
-              noteId={note.id}
+              noteId={noteId}
               room={room}
               own={editable && comment.authorId === selfId}
               moderator={editable && moderator}
@@ -66,15 +79,15 @@ export function NoteComments({
         </ul>
       )}
       {editable && (
-        <>
+        <div className="flex flex-wrap items-start gap-2">
           <Button
             ref={composerButton}
             type="button"
             size="sm"
-            variant="ghost"
+            variant="outline"
             aria-expanded={composing}
             aria-controls={composing ? editorId : undefined}
-            disabled={disabled || comments.length >= RETRO_MAX_NOTE_COMMENTS}
+            disabled={disabled || full}
             onClick={() => setComposing(!composing)}
           >
             Add comment
@@ -85,12 +98,19 @@ export function NoteComments({
               disabled={disabled}
               onCancel={closeComposer}
               onSave={async (text) => {
-                if (await send({ type: "add-comment", noteId: note.id, text }))
+                if (
+                  await send({
+                    type: "add-comment",
+                    noteId: representative.id,
+                    text,
+                  })
+                )
                   closeComposer();
               }}
             />
           )}
-        </>
+          {children}
+        </div>
       )}
     </section>
   );
@@ -119,7 +139,7 @@ function CommentRow({
     <li
       id={retroSourceAnchor(room, "comment", comment.id)}
       tabIndex={-1}
-      className="scroll-mt-24 space-y-1 rounded-md bg-muted/40 p-3"
+      className="scroll-mt-24 space-y-1 rounded-md bg-muted/40 p-2"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 break-words text-xs font-medium">
@@ -197,7 +217,7 @@ function CommentEditor({
   return (
     <form
       id={formId}
-      className="space-y-2"
+      className="order-last w-full space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (text.trim() && !disabled) void onSave(text.trim());
