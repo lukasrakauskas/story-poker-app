@@ -57,7 +57,7 @@ export const retroGifUrlSchema = z
   .trim()
   .max(2048)
   .regex(
-    /^https:\/\/media[0-4]?\.giphy\.com\/media\/(?:v1\.[a-zA-Z0-9_-]+\/)?[a-zA-Z0-9]{1,64}\/(?:giphy(?:-downsized)?|100w|200w|200)\.gif(?:\?[a-zA-Z0-9_&=.%+-]*)?$/
+    /^https:\/\/(?:media\.gifs\.so\/assets\/[a-f0-9]{64}\.mp4|media[0-4]?\.giphy\.com\/media\/(?:v1\.[a-zA-Z0-9_-]+\/)?[a-zA-Z0-9]{1,64}\/(?:giphy(?:-downsized)?|100w|200w|200)\.gif(?:\?[a-zA-Z0-9_&=.%+-]*)?)$/
   );
 export const retroGifSchema = z
   .object({

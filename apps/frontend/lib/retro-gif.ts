@@ -9,10 +9,11 @@ export async function loadRetroGif(url: string, signal: AbortSignal) {
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
   });
+  const type = response.headers.get("content-type");
   if (
     !response.ok ||
     !response.body ||
-    response.headers.get("content-type") !== "image/gif" ||
+    (type !== "image/gif" && type !== "video/mp4") ||
     Number(response.headers.get("content-length")) > RETRO_GIF_MAX_BYTES
   ) {
     await response.body?.cancel();
@@ -36,6 +37,12 @@ export async function loadRetroGif(url: string, signal: AbortSignal) {
     }
   } finally {
     reader.releaseLock();
+  }
+
+  if (type === "video/mp4") {
+    if (new TextDecoder().decode(buffer.subarray(4, 8)) !== "ftyp")
+      throw new Error("GIF video has an invalid header.");
+    return new Blob([buffer.subarray(0, length)], { type });
   }
 
   const signature = new TextDecoder().decode(buffer.subarray(0, 6));

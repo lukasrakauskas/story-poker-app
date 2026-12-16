@@ -8,6 +8,7 @@ Notable changes to Story Poker are recorded here. The dates for untagged milesto
 
 - Retrospective groups have one vote and one comment thread for the whole group.
 - Press Cmd+Enter or Ctrl+Enter to submit a retrospective note, comment, or action item.
+- Search gifs.so and attach a GIF to a retrospective note from the icon next to the add button. This replaces the GIPHY link field; GIFs already attached still play.
 
 ### Changed
 

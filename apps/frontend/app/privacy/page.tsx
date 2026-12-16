@@ -52,6 +52,12 @@ export default function PrivacyPage() {
             process technical information such as request and device data on our
             behalf.
           </p>
+          <p className="leading-7 text-muted-foreground">
+            When you open the GIF search or play a GIF in a retrospective, your
+            browser contacts the GIF provider directly. The provider receives
+            your search words and technical information such as your IP address.
+            It does not receive your notes.
+          </p>
         </section>
 
         <section className="space-y-2" aria-labelledby="sharing">

@@ -6,7 +6,12 @@ import {
   retroNoteTargets,
   retroPriorities,
 } from "shared/retro-priorities";
-import type { RetroColumn, RetroNote, RetroRoom } from "shared/retrospective";
+import type {
+  RetroColumn,
+  RetroGif,
+  RetroNote,
+  RetroRoom,
+} from "shared/retrospective";
 import type { RetroSession } from "../../../hooks/use-retro-socket";
 import { ThumbsUp } from "lucide-react";
 import { Button } from "ui/components/button";
@@ -19,7 +24,8 @@ import { LinkedActionEditor } from "./linked-action-editor";
 import { NoteComments } from "./note-comments";
 import { NoteSeparator } from "./note-separator";
 import { ItemActions } from "./item-actions";
-import { NoteGif, NoteGifEditor, useNoteGifDraft } from "./note-gif";
+import { NoteGif, NoteGifDraft } from "./note-gif";
+import { GifPicker } from "./gif-picker";
 
 export const columns: {
   id: RetroColumn;
@@ -178,24 +184,24 @@ function AddNote({
     refocus.current = false;
     textarea.current?.focus();
   });
-  const gifDraft = useNoteGifDraft();
+  const [gif, setGif] = useState<RetroGif>();
   return (
     <form
       className="space-y-2"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!text.trim() || disabled || !gifDraft.canSave) return;
+        if (!text.trim() || disabled) return;
         if (
           await send({
             type: "add-note",
             column,
             text: text.trim(),
-            ...(gifDraft.gif && { gif: gifDraft.gif }),
+            ...(gif && { gif }),
           })
         ) {
           refocus.current = true;
           setText("");
-          gifDraft.reset();
+          setGif(undefined);
           onDraftChange?.(column, false);
         }
       }}
@@ -212,30 +218,40 @@ function AddNote({
         value={text}
         onChange={(event) => {
           setText(event.target.value);
-          onDraftChange?.(
-            column,
-            event.target.value.length > 0 || gifDraft.hasFields
-          );
+          onDraftChange?.(column, event.target.value.length > 0 || !!gif);
         }}
         placeholder="One thought per note… (⌘/Ctrl + Enter to add)"
         required
         disabled={disabled}
       />
-      <NoteGifEditor
-        draft={gifDraft}
-        disabled={disabled}
-        onDraftChange={(hasGifDraft) =>
-          onDraftChange?.(column, !!text || hasGifDraft)
-        }
-      />
-      <Button
-        type="submit"
-        variant="secondary"
-        className="w-full"
-        disabled={disabled || !text.trim() || !gifDraft.canSave}
-      >
-        Add to {columns.find((item) => item.id === column)?.title.toLowerCase()}
-      </Button>
+      {gif && (
+        <NoteGifDraft
+          gif={gif}
+          disabled={disabled}
+          onRemove={() => {
+            setGif(undefined);
+            onDraftChange?.(column, !!text);
+          }}
+        />
+      )}
+      <div className="flex gap-2">
+        <GifPicker
+          disabled={disabled}
+          onSelect={(selected) => {
+            setGif(selected);
+            onDraftChange?.(column, true);
+          }}
+        />
+        <Button
+          type="submit"
+          variant="secondary"
+          className="flex-1"
+          disabled={disabled || !text.trim()}
+        >
+          Add to{" "}
+          {columns.find((item) => item.id === column)?.title.toLowerCase()}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -403,7 +419,7 @@ function NoteCard({
 }: Pick<BoardProps, "selfId" | "disabled" | "send"> & { note: RetroNote }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note.text);
-  const gifDraft = useNoteGifDraft();
+  const [gif, setGif] = useState(note.gif);
   return (
     <article className="rounded-lg border bg-card p-3 text-card-foreground shadow-sm">
       {editing ? (
@@ -411,13 +427,13 @@ function NoteCard({
           className="space-y-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            if (disabled || !text.trim() || !gifDraft.canSave) return;
+            if (disabled || !text.trim()) return;
             if (
               await send({
                 type: "edit-note",
                 id: note.id,
                 text: text.trim(),
-                gif: gifDraft.gif ?? null,
+                gif: gif ?? null,
               })
             )
               setEditing(false);
@@ -435,13 +451,16 @@ function NoteCard({
             disabled={disabled}
             ref={focusEditor}
           />
-          <NoteGifEditor draft={gifDraft} disabled={disabled} />
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              type="submit"
-              disabled={disabled || !text.trim() || !gifDraft.canSave}
-            >
+          {gif && (
+            <NoteGifDraft
+              gif={gif}
+              disabled={disabled}
+              onRemove={() => setGif(undefined)}
+            />
+          )}
+          <div className="flex items-center gap-2">
+            <GifPicker disabled={disabled} onSelect={setGif} />
+            <Button size="sm" type="submit" disabled={disabled || !text.trim()}>
               Save
             </Button>
             <Button
@@ -464,7 +483,7 @@ function NoteCard({
               disabled={disabled}
               onEdit={() => {
                 setText(note.text);
-                gifDraft.reset(note.gif);
+                setGif(note.gif);
                 setEditing(true);
               }}
               onDelete={() => send({ type: "delete-note", id: note.id })}
